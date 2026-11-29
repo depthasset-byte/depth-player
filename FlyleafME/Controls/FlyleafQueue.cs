@@ -379,6 +379,33 @@ public sealed class FlyleafQueue : NotifyPropertyChanged, IDisposable
         ReorderSources(sorted.ToArray());
     }
 
+    /// <summary>Su플레이어: 파일 수정 날짜순 정렬 (newestFirst = 최신 먼저). 날짜를 알 수 없는 주소 등은 맨 뒤.</summary>
+    public void SortByDate(bool newestFirst = true)
+    {
+        dispatcher.VerifyAccess();
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (sources.Count < 2) return;
+
+        static DateTime? Modified(FlyleafQueueSource source)
+        {
+            try
+            {
+                if (source.Input.Contains("://", StringComparison.Ordinal) || !Path.IsPathFullyQualified(source.Input)) return null;
+                if (File.Exists(source.Input)) return File.GetLastWriteTimeUtc(source.Input);
+                if (Directory.Exists(source.Input)) return Directory.GetLastWriteTimeUtc(source.Input);
+            }
+            catch { }
+            return null;
+        }
+        var dated = sources.Select(source => (source, date: Modified(source))).ToArray();
+        var known = dated.Where(item => item.date != null);
+        var ordered = (newestFirst ? known.OrderByDescending(item => item.date) : known.OrderBy(item => item.date))
+            .ThenBy(item => item.source.Title, names)
+            .Concat(dated.Where(item => item.date == null))
+            .Select(item => item.source).ToArray();
+        ReorderSources(ordered);
+    }
+
     /// <summary>Reorders the visible queue once. Playback follows this same order.</summary>
     public void ShuffleItems()
     {

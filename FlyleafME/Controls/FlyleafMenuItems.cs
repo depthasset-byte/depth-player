@@ -30,6 +30,9 @@ internal static class FlyleafMenuItems
         {
             if (isCurrent()) target.SortByName(descending, numeric);
         });
+        Add(menu, "날짜 (최신순)", () => { if (isCurrent()) target.SortByDate(newestFirst: true); });
+        Add(menu, "날짜 (오래된순)", () => { if (isCurrent()) target.SortByDate(newestFirst: false); });
+        Separator(menu);
         Sort("이름 (A–Z)", descending: false, numeric: false);
         Sort("이름 (Z–A)", descending: true, numeric: false);
         Separator(menu);

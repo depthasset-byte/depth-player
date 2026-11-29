@@ -5,7 +5,7 @@ using System.Windows.Threading;
 
 namespace Flyleaf.Controls.WPF;
 
-/// <summary>Su플레이어 앨범 하나 (팟플레이어의 재생목록 탭). 첫 탭 "재생목록"은 저장하지 않는 기본 목록입니다.</summary>
+/// <summary>Su플레이어 앨범 하나 (팟플레이어의 재생목록 탭). IsLive인 것은 화면에 없는 임시 목록입니다.</summary>
 public sealed class FlyleafAlbum : NotifyPropertyChanged
 {
     string name;
@@ -47,8 +47,8 @@ public sealed class FlyleafAlbums : NotifyPropertyChanged
     internal FlyleafAlbums(FlyleafQueue queue)
     {
         this.queue = queue;
-        selected = live; live.IsSelected = true;
-        Albums.Add(live);
+        // Su: 고정 "재생목록" 탭은 화면에 두지 않음. 어떤 앨범도 고르지 않은 상태 = 임시 목록(저장 안 됨).
+        selected = live;
         foreach (var album in Load()) Albums.Add(album);
         saveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(600) };
         saveTimer.Tick += (_, _) => { saveTimer.Stop(); Save(); };
@@ -62,7 +62,7 @@ public sealed class FlyleafAlbums : NotifyPropertyChanged
 
     public void Select(FlyleafAlbum album)
     {
-        if (ReferenceEquals(album, selected) || !Albums.Contains(album)) return;
+        if (ReferenceEquals(album, selected) || (!Albums.Contains(album) && !ReferenceEquals(album, live))) return;
         var current = queue.CaptureEntries().ToList();
         if (selected.IsLive) liveEntries = current; else { selected.Entries = current; Save(); }
         selected.IsSelected = false;
@@ -73,7 +73,7 @@ public sealed class FlyleafAlbums : NotifyPropertyChanged
         Raise(nameof(Selected));
     }
 
-    /// <summary>파일을 새로 "열기"할 때는 앨범을 덮어쓰지 않도록 기본 "재생목록" 탭으로 먼저 돌아갑니다.</summary>
+    /// <summary>파일을 새로 "열기"할 때는 앨범을 덮어쓰지 않도록 임시 목록(앨범 선택 없음)으로 먼저 돌아갑니다.</summary>
     public void ReturnToLive() => Select(live);
 
     public FlyleafAlbum Add(string name)

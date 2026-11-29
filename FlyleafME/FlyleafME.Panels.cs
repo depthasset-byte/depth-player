@@ -143,7 +143,8 @@ public partial class FlyleafME
     void SetSuOverlayPanelMargin(FlyleafPanel panel)
     {
         double top = IsFullScreen ? 0 : (overlayHeader.Content != null ? Math.Max(overlayHeader.ActualHeight, 24) : 0);
-        double bottom = IsFullScreen ? 0 : 64;
+        // 재생바(볼륨 등)를 가리지 않도록 전체 화면에서도 재생바 높이만큼은 비워 둠
+        double bottom = Math.Max(osdPlaybackBar?.ActualHeight ?? 0, 56) + 6;
         panel.Margin = new Thickness(0, top, 0, bottom);
         panel.BorderThickness = new Thickness(0); // Su: 테두리선 없음
     }

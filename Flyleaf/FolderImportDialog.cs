@@ -73,7 +73,7 @@ internal sealed class FolderImportDialog : FlyleafModalDialog
             };
             sortHelp.Visibility = sortHelp.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         };
-        sort.SelectedIndex = (int)FolderSort.Explorer;
+        sort.SelectedIndex = (int)FolderSort.ModifiedNewest; // Su: 기본은 최신 날짜순
         body.Children.Add(sortHelp);
         subfolders.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle");
         body.Children.Add(subfolders);
