@@ -419,6 +419,8 @@ public partial class FlyleafQueuePanel : UserControl
         if (item is FlyleafQueueSource source) queue?.Open(source);
         else if (item is FlyleafQueueChild child) queue?.Open(child.Source, child);
         else if (item is FlyleafQueueFolder { Sources.Length: > 0 } folder) queue?.Open(folder.Sources[0]); // 폴더 = 첫 파일부터
+        else return;
+        Context?.MediaElement?.FocusPlayback(); // Su: 재생을 시작하면 단축키가 바로 먹도록 영상 쪽으로 포커스
     }
     static T? Ancestor<T>(DependencyObject? element) where T : DependencyObject
     {

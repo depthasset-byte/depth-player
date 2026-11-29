@@ -30,6 +30,7 @@ public partial class MainWindow
     static readonly FlyleafShortcutGesture NewWindowShortcut = new(Key.N, Ctrl: true, IsKeyUp: true);
     static readonly FlyleafShortcutGesture CloseWindowShortcut = new(Key.W, Ctrl: true, IsKeyUp: true);
     static readonly FlyleafShortcutGesture PlaylistShortcut = new(Key.F6, IsKeyUp: true); // Su: 팟플레이어처럼 F6 = 재생목록
+    static readonly FlyleafShortcutGesture DeleteFileShortcut = new(Key.Delete, IsKeyUp: true); // Su: 보던 파일 삭제
 
     void OpenNewPlayerWindow()
     {
@@ -57,6 +58,7 @@ public partial class MainWindow
         EnsureWindowShortcut("app.newWindow", NewWindowShortcut);
         EnsureWindowShortcut("app.closeWindow", CloseWindowShortcut);
         EnsureWindowShortcut("app.playlist", PlaylistShortcut);
+        EnsureWindowShortcut("app.deleteFile", DeleteFileShortcut);
         foreach (var binding in bindings)
         {
             var actionId = GetApplicationActionId(binding);
@@ -70,6 +72,7 @@ public partial class MainWindow
                 "app.newWindow" => OpenNewPlayerWindow,
                 "app.closeWindow" => ClosePlayerWindow,
                 "app.playlist" => () => MediaElement.TogglePanel("queue"),
+                "app.deleteFile" => DeleteCurrentFile,
                 _ => throw new InvalidOperationException($"Unknown application action '{actionId}'.")
             };
             binding.SetAction(command, binding.IsKeyUp);
@@ -94,7 +97,7 @@ public partial class MainWindow
     {
         KeyBindingAction.OpenFromFileDialog => "app.open",
         KeyBindingAction.OpenFromClipboard => "app.paste",
-        KeyBindingAction.Custom when binding.ActionName is "app.open" or "app.paste" or "app.newWindow" or "app.closeWindow" or "app.playlist" => binding.ActionName,
+        KeyBindingAction.Custom when binding.ActionName is "app.open" or "app.paste" or "app.newWindow" or "app.closeWindow" or "app.playlist" or "app.deleteFile" => binding.ActionName,
         _ => null
     };
 

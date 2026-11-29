@@ -143,6 +143,7 @@ public sealed class FlyleafKeybindingsSettings : FlyleafSettingsEditor
         "app.newWindow" => "새 창",
         "app.closeWindow" => "창 닫기",
         "app.playlist" => "재생목록 보이기/숨기기",
+        "app.deleteFile" => "보던 파일 삭제 (휴지통)",
         "control.subtitles.up" => "자막 · 위로 이동",
         "control.subtitles.down" => "자막 · 아래로 이동",
         "control.subtitles.larger" => "자막 · 글자 크게",

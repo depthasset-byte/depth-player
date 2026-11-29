@@ -146,6 +146,8 @@ public partial class FlyleafME
 
     void RestorePanelFocus(FlyleafPanel panel)
     {
+        // Su: 영상 위에 뜨는 재생목록은 열릴 때 키보드 포커스를 가져가지 않음 (Space·방향키·Del 등 단축키 유지)
+        if (panel.Mode == FlyleafPanelMode.Overlay && !panel.Definition.FillOverlayArea) { UpdateHostKeyBindings(); return; }
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
         {
             if (disposed || !IsLoaded || !panel.IsOpen || panel.OwnerElement != this) return;
