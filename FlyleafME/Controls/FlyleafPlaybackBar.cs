@@ -147,7 +147,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
     ButtonBase? videoButton, audioButton, subtitlesButton, playlistButton, speedButton, moreButton, settingsButton, volumeButton;
     Popup? volumePopup;
     IDisposable? volumePopupActivity;
-    bool compact, volumeCompact, arranging, modernLayout;
+    bool compact, volumeCompact, arranging, modernLayout, suSingleLine;
     ButtonBase? dynamicHandle, modernStop, modernAutoNext;
     bool dynamicExpanded;
     TranslateTransform? dynamicHandleOffset;
@@ -505,6 +505,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
             dynamicHandleBand.SizeChanged += DynamicHandleBand_SizeChanged;
         }
         controlsRow = GetTemplateChild("PART_ControlsRow") as FrameworkElement;
+        suSingleLine = GetTemplateChild("PART_SuSingleLine") != null;
         transportGroup = GetTemplateChild("PART_TransportGroup") as FrameworkElement;
         sourceGroup = GetTemplateChild("PART_SourceGroup") as FrameworkElement;
         compactTimeline = GetTemplateChild("PART_CompactTimeline") as FrameworkElement;
@@ -787,6 +788,15 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
                 var size = new Size(double.PositiveInfinity, 36);
                 var middle = singleRow ? compactTimeline! : sourceGroup!;
                 transportGroup.Measure(size); middle.Measure(size); utilityGroup.Measure(size);
+                // Su플레이어 한 줄 재생바: 오른쪽 30% 칸에 들어가는 만큼만 버튼을 보여 줍니다.
+                if (suSingleLine)
+                {
+                    double source = 0;
+                    if (sourceGroup is { Visibility: Visibility.Visible }) { sourceGroup.Measure(size); source = sourceGroup.DesiredSize.Width; }
+                    // 7*:3* 칸은 왼쪽 재생 버튼(Auto)을 뺀 나머지 폭을 나눕니다.
+                    double rightColumn = (available - transportGroup.DesiredSize.Width) * 0.3;
+                    return source + utilityGroup.DesiredSize.Width + 10 <= rightColumn + 0.5;
+                }
                 // The seek bar has zero natural width. Reserve a useful timeline before dropping optional controls.
                 double reserve = singleRow ? (modernLayout ? CompactTimelineTargetWidth : 56) : (modernLayout ? ModernFullLayoutHeadroom : 0);
                 return transportGroup.DesiredSize.Width + middle.DesiredSize.Width + utilityGroup.DesiredSize.Width + reserve <= available + 0.5;

@@ -38,6 +38,10 @@ public static class FlyleafPopupActivity
 
     static readonly ConditionalWeakTable<Activity, State> states = new();
 
+    /// <summary>메뉴·팝업이 열려 있어 활동 상태를 붙잡고 있는지 (Su플레이어 전체 화면 자동 숨김용)</summary>
+    public static bool IsHeld(Player? player)
+        => player != null && states.TryGetValue(player.Activity, out var state) && state.Count > 0;
+
     public static IDisposable Hold(Player? player)
     {
         if (player == null)

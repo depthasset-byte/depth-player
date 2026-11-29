@@ -10,13 +10,32 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         DpiChanged="Window_DpiChanged" StateChanged="Window_StateChanged" Closed="Window_Closed">
 
+    <Window.Resources>
+        <!-- Su플레이어: 얇은 제목줄(기존 높이의 절반)용 작은 버튼 -->
+        <Style x:Key="Su.HeaderButton" TargetType="Button" BasedOn="{StaticResource FlyleafME.OverlayIconButtonStyle}">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style x:Key="Su.HeaderToggle" TargetType="ToggleButton" BasedOn="{StaticResource FlyleafME.OverlayIconToggleStyle}">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style x:Key="Su.HeaderIcon" TargetType="Canvas">
+            <Setter Property="LayoutTransform"><Setter.Value><ScaleTransform ScaleX="0.72" ScaleY="0.72"/></Setter.Value></Setter>
+        </Style>
+    </Window.Resources>
+
     <Grid x:Name="WindowLayout">
     <me:FlyleafME x:Name="MediaElement" Margin="2" Player="{Binding Player}"
                   IsAttached="True" KeepRatioOnResize="False"
                   AttachedDragMove="BothOwner" AttachedResize="None"
                   KeyBindings="Both" ToggleFullScreenOnDoubleClick="Both">
         <me:FlyleafME.HeaderContent>
-                        <Border x:Name="HeaderBar" Height="46"
+                        <Border x:Name="HeaderBar" Height="24"
                                 Background="{DynamicResource FlyleafME.OverlayBrush}"
                                 BorderBrush="{DynamicResource FlyleafME.OverlayBorderBrush}" BorderThickness="0,0,0,1">
                             <Grid Margin="8,0">
@@ -33,13 +52,13 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <me:FlyleafLogo Grid.Column="0" Width="24" Height="24" Margin="8,0,6,0"/>
-                                    <TextBlock Grid.Column="1" Text="Su플레이어" FontSize="15" FontWeight="SemiBold"
+                                    <me:FlyleafLogo Grid.Column="0" Width="16" Height="16" Margin="4,0,5,0"/>
+                                    <TextBlock Grid.Column="1" Text="Su플레이어" FontSize="12" FontWeight="SemiBold"
                                                Foreground="{DynamicResource FlyleafME.OverlayTextBrush}"
                                                VerticalAlignment="Center"/>
-                                    <Border Grid.Column="2" Width="1" Height="22" Margin="10,0" Opacity="0.5"
+                                    <Border Grid.Column="2" Width="1" Height="12" Margin="8,0" Opacity="0.5"
                                             Background="{DynamicResource FlyleafME.OverlaySecondaryTextBrush}"/>
-                                    <TextBlock x:Name="MediaTitle" Grid.Column="3" FontSize="12" Margin="0,0,12,0"
+                                    <TextBlock x:Name="MediaTitle" Grid.Column="3" FontSize="11" Margin="0,0,12,0"
                                                TextTrimming="CharacterEllipsis"
                                                Foreground="{DynamicResource FlyleafME.OverlaySecondaryTextBrush}"
                                                VerticalAlignment="Center">
@@ -60,7 +79,7 @@
                                     <Button x:Name="QueueSearchButton" Content="&#xE721;" ToolTip="재생목록 검색" Focusable="False"
                                             AutomationProperties.Name="재생목록 검색" Click="QueueSearch_Click" ToolTipOpening="QueueSearch_ToolTipOpening">
                                         <Button.Style>
-                                            <Style TargetType="Button" BasedOn="{StaticResource FlyleafME.OverlayIconButtonStyle}">
+                                            <Style TargetType="Button" BasedOn="{StaticResource Su.HeaderButton}">
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Queue.TotalItems, FallbackValue=0}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                                                     <DataTrigger Binding="{Binding Queue.TotalItems}" Value="1"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
@@ -73,7 +92,7 @@
                                         <Button x:Name="ThemeButton" Content="&#xE790;" ToolTip="테마 및 강조색 옵션" Focusable="False"
                                                 AutomationProperties.Name="테마 및 강조색 옵션" ContextMenuService.IsEnabled="False"
                                                 Click="OpenThemeMenu_Click" Foreground="{DynamicResource FlyleafME.AccentIconBrush}"
-                                                Style="{StaticResource FlyleafME.OverlayIconButtonStyle}">
+                                                Style="{StaticResource Su.HeaderButton}">
                                             <Button.ContextMenu>
                                                 <ContextMenu Placement="Bottom" Style="{StaticResource FlyleafME.ThemeContextMenuStyle}">
                                                     <MenuItem x:Name="DarkThemeMenuItem" Header="어둡게" Tag="Dark" IsCheckable="True"
@@ -97,16 +116,16 @@
                                     </StackPanel>
                                     <StackPanel x:Name="WindowActions" Orientation="Horizontal">
                                         <ToggleButton x:Name="PinButton" ToolTip="항상 위" Focusable="False"
-                                                      Style="{StaticResource FlyleafME.OverlayIconToggleStyle}">
-                                            <Canvas Width="18" Height="18">
+                                                      Style="{StaticResource Su.HeaderToggle}">
+                                            <Canvas Width="18" Height="18" Style="{StaticResource Su.HeaderIcon}">
                                                 <Path Data="M 6,3 L 12,3 M 7,3 L 7,8 L 5,11 L 13,11 L 11,8 L 11,3 M 9,11 L 9,17"
                                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
                                                       StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             </Canvas>
                                         </ToggleButton>
                                         <Button ToolTip="최소화" Click="Minimize_Click" Focusable="False"
-                                                Style="{StaticResource FlyleafME.OverlayIconButtonStyle}">
-                                            <Canvas Width="18" Height="18">
+                                                Style="{StaticResource Su.HeaderButton}">
+                                            <Canvas Width="18" Height="18" Style="{StaticResource Su.HeaderIcon}">
                                                 <Path Data="M 3,14.5 L 15,14.5"
                                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                       StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -114,13 +133,13 @@
                                         </Button>
                                         <Button x:Name="MaximizeButton" Content="&#xE922;" ToolTip="최대화" Focusable="False"
                                                 Click="Maximize_Click"
-                                                Style="{StaticResource FlyleafME.OverlayIconButtonStyle}"/>
+                                                Style="{StaticResource Su.HeaderButton}"/>
                                     </StackPanel>
                                     <ToggleButton x:Name="FullscreenButton" Content="&#xE740;" ToolTip="전체 화면 / 복원" Focusable="False"
                                                   Checked="Fullscreen_Changed" Unchecked="Fullscreen_Changed"
-                                                  Style="{StaticResource FlyleafME.OverlayIconToggleStyle}"/>
+                                                  Style="{StaticResource Su.HeaderToggle}"/>
                                     <Button x:Name="CloseButton" Content="&#xE8BB;" ToolTip="닫기" Click="Close_Click" Focusable="False"
-                                            Style="{StaticResource FlyleafME.OverlayIconButtonStyle}"/>
+                                            Style="{StaticResource Su.HeaderButton}"/>
                                 </StackPanel>
                             </Grid>
                         </Border>

@@ -391,7 +391,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        bool show = MediaElement.HasDockedPanels || (!Player.CanPlay && Player.Status != Status.Opening) || Player.Activity.Mode == ActivityMode.FullActive;
+        bool fullscreen = IsSuFullscreen;
+        EnsureEdgeTimer(fullscreen);
+        bool show = fullscreen && Player.CanPlay
+            ? SuHeaderVisibleInFullscreen()
+            : MediaElement.HasDockedPanels || (!Player.CanPlay && Player.Status != Status.Opening) || Player.Activity.Mode == ActivityMode.FullActive;
         if (show != headerVisible)
         {
             headerVisible = show;
@@ -412,7 +416,9 @@ public partial class MainWindow : Window
         {
             FlyleafVisibilityPolicy.Always => true,
             FlyleafVisibilityPolicy.Never => false,
-            _ => (!Player.CanPlay && Player.Status != Status.Opening) || Player.Activity.Mode == ActivityMode.FullActive
+            _ => IsSuFullscreen && Player.CanPlay
+                ? SuPlaybackBarVisibleInFullscreen()
+                : (!Player.CanPlay && Player.Status != Status.Opening) || Player.Activity.Mode == ActivityMode.FullActive
         };
         if (show != playbackBarVisible)
         {
@@ -456,6 +462,7 @@ public partial class MainWindow : Window
     {
         UpdateWindowActions();
         Dispatcher.BeginInvoke(new Action(ApplyVideoWindowRatio));
+        Dispatcher.BeginInvoke(new Action(UpdateHeaderVisibility)); // 전체 화면 메뉴 자동 숨김 시작/해제
     }
 
     void UpdateWindowActions()
