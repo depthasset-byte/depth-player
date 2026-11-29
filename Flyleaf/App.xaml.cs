@@ -236,6 +236,19 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Su: "SuPlayer.exe --register-video" = 영상 형식을 Su플레이어에 연결 등록하고 Windows 기본 앱 화면을 연 뒤 끝냄
+        if (e.Args is ["--register-video"])
+        {
+            try
+            {
+                FileAssociations.Apply(FileAssociations.Groups.First(group => group.Label == "영상").Extensions);
+                FileAssociations.OpenWindowsDefaults();
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Su플레이어 기본 앱 등록", MessageBoxButton.OK, MessageBoxImage.Error); }
+            Shutdown();
+            return;
+        }
+
         FactoryEngine = CreateDefaultEngineConfig();
         Flyleaf.Controls.WPF.FlyleafAlbums.StorePath = Path.Combine(SettingsDirectory, "SuPlayer.Albums.json"); // Su: 앨범 저장 위치
         store = new(SettingsDirectory);
