@@ -18,6 +18,13 @@ public partial class App : Application
     MainWindow? activePlayerWindow;
     /// <summary>Su: 트레이 아이콘이 있는지 (X로 닫을 때 트레이로 숨길지 판단)</summary>
     internal bool HasTray => tray != null && !exiting;
+
+    // Su: Windows를 끄거나 로그아웃할 때는 트레이로 숨기지 말고 정말 닫기
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        exiting = true;
+        base.OnSessionEnding(e);
+    }
     SingleInstance? instance;
     TrayIcon? tray;
     bool initialized;

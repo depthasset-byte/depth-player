@@ -189,7 +189,7 @@ public partial class MainWindow
         if (playlistClosePromptQueued) return false;
 
         await RunPlaylistOperation(async () => { allowPlaylistClose = await ConfirmPlaylistReplacement(); });
-        if (allowPlaylistClose && !playlistDisposed) Close();
+        if (allowPlaylistClose && !playlistDisposed) { AllowRealClose(); Close(); } // Su: 트레이 '종료'·'모든 창 닫기'는 정말 닫음
         if (!playlistDisposed) allowPlaylistClose = false;
         return playlistDisposed;
     }

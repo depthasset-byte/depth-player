@@ -18,6 +18,7 @@ public partial class MainWindow
     bool HideToTray()
     {
         if (!App.Instance.HasTray || playlistDisposed) return false;
+        if (suHiddenToTray) return true;
         suResumeOnShow = Player.IsPlaying;
         if (suResumeOnShow) Player.Pause();
         suStateBeforeTray = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;

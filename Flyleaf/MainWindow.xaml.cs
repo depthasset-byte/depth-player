@@ -262,7 +262,8 @@ public partial class MainWindow : Window
             SuSeekFill.Width = duration > 0 ? SuSeekTrack.ActualWidth * Math.Clamp((double)target / duration, 0, 1) : 0;
         };
         RestoreStartupPanels();
-        if (!MediaElement.HasOverlayPanel) MediaElement.ShowPanel("queue"); // Su: 재생목록은 항상 켜 둠        panelLayoutBaseline = ReadPanelLayout();
+        if (!MediaElement.HasOverlayPanel) MediaElement.ShowPanel("queue"); // Su: 재생목록은 항상 켜 둠
+        StartSuSession(); // Su: 첫 번째 앨범 + 지난번 보던 곳부터 이어 보기        panelLayoutBaseline = ReadPanelLayout();
         // The native surface/overlay now exist; startup focus can still belong
         // to the owner, which does not receive the host's playback key handlers.
         MediaElement.FocusPlayback();
@@ -994,7 +995,7 @@ public partial class MainWindow : Window
     void QueueSearch_ToolTipOpening(object sender, ToolTipEventArgs e) => QueueSearchButton.ToolTip =
         MediaElement.QueueSearchShortcut is { } shortcut ? $"재생목록 검색 ({shortcut})" : "재생목록 검색";
 
-    void Close_Click(object sender, RoutedEventArgs e) { if (!HideToTray()) Close(); } // Su: X = 트레이로
+    void Close_Click(object sender, RoutedEventArgs e) => Close(); // Su: 닫기는 OnClosing에서 트레이로 숨김
 
     void PlayerWindow_Activated(object? sender, EventArgs e) => App.Instance.ActivatePlayerWindow(this);
 
