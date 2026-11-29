@@ -342,11 +342,12 @@ public partial class MainWindow
         Dictionary<string, FolderImportResult> scans = [];
         if (mediaFolders.Length > 0)
         {
-            var dialog = new FolderImportDialog(MediaElement.Resources, folders, append) { Owner = owner ?? this };
-            if (dialog.ShowDialog() != true || playlistDisposed) return;
+            // Su: 묻는 창 없이 영상만, 하위 폴더 포함, 수정한 날짜 최신순으로 바로 추가
+            if (playlistDisposed) return;
+            var options = new FolderImportOptions(FolderMediaType.Video, IncludeSubfolders: true, FolderSort.ModifiedNewest);
 
             playlistStage = "Scanning folders for media";
-            scans = await FolderQueueImport.ScanAsync(mediaFolders, dialog.Options, playlistLifetime.Token);
+            scans = await FolderQueueImport.ScanAsync(mediaFolders, options, playlistLifetime.Token);
         }
         if (playlistDisposed) return;
 
