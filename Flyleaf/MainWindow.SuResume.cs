@@ -28,8 +28,7 @@ public partial class MainWindow
     internal void AllowRealClose() => suAllowClose = true;
 
     protected override void OnClosing(CancelEventArgs e)
-    {
-        SaveResume();
+    {        SaveResume();
         if (!suAllowClose && HideToTray()) { e.Cancel = true; return; } // 닫지 말고 트레이로
         base.OnClosing(e);
         if (e.Cancel) suAllowClose = false;

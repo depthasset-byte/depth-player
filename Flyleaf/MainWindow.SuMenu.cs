@@ -49,6 +49,19 @@ public partial class MainWindow
         bool canPlay = player.CanPlay;
         menu.Items.Add(Item("", "자막 사용", canPlay ? () => player.Subtitles.Toggle() : null, selected: player.Subtitles.Enabled, indent: true));
         menu.Items.Add(Item("", "자막 불러오기…", player.Video.IsOpened ? LoadSubtitleFile : null, indent: true));
+
+        menu.Items.Add(Divider());
+
+        // ── 자동 끄기 (멈춘 채 아무것도 안 하면) ──
+        int autoClose = Settings.AutoCloseMinutes;
+        var auto = Item("", $"자동 끄기: {AutoCloseLabel(autoClose)}", () => { });
+        auto.ToolTip = "일시정지 상태로 아무 조작이 없으면 이 시간 뒤에 꺼집니다 (트레이로, 다시 열면 그대로)";
+        foreach (var minutes in AutoCloseChoices)
+        {
+            int value = minutes;
+            auto.Items.Add(Item(value == 0 ? "" : "", value == 0 ? "끄지 않음" : $"멈춘 채 {value}분 지나면", () => SetAutoClose(value), selected: value == autoClose));
+        }
+        menu.Items.Add(auto);
     }
 
     void LoadSubtitleFile()
