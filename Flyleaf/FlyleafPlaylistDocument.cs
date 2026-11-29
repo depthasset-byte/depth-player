@@ -11,7 +11,7 @@ namespace Flyleaf;
 public sealed class FlyleafPlaylistDocument
 {
     public int Version { get; set; } = 1;
-    public string Title { get; set; } = "Playlist";
+    public string Title { get; set; } = "재생목록";
     public List<FlyleafPlaylistEntry> Entries { get; set; } = [];
 }
 
@@ -49,15 +49,15 @@ public static class FlyleafPlaylistSerializer
         {
             using var json = JsonDocument.Parse(text);
             if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("version", out _) || !json.RootElement.TryGetProperty("entries", out _))
-                throw new FormatException("A Su플레이어 playlist requires version and entries fields.");
-            document = JsonSerializer.Deserialize<FlyleafPlaylistDocument>(text, Options) ?? throw new FormatException("The playlist document is empty.");
-            if (document.Version != 1) throw new FormatException($"Unsupported playlist version {document.Version}.");
+                throw new FormatException("Su플레이어 재생목록에는 version과 entries 항목이 있어야 합니다.");
+            document = JsonSerializer.Deserialize<FlyleafPlaylistDocument>(text, Options) ?? throw new FormatException("재생목록 문서가 비어 있습니다.");
+            if (document.Version != 1) throw new FormatException($"지원하지 않는 재생목록 버전입니다: {document.Version}.");
         }
         else if (extension is M3UExtension or M3U8Extension) document = ReadM3U(text);
         else if (extension == PlsExtension) document = ReadPLS(text);
-        else throw new FormatException("Choose a Su플레이어 playlist, M3U/M3U8 or PLS file.");
+        else throw new FormatException("Su플레이어 재생목록, M3U/M3U8 또는 PLS 파일을 선택하세요.");
         if (document.Entries == null || document.Entries.Any(entry => entry == null || string.IsNullOrWhiteSpace(entry.Input)))
-            throw new FormatException("Every playlist entry must have an input.");
+            throw new FormatException("모든 재생목록 항목에는 입력이 있어야 합니다.");
         foreach (var entry in document.Entries) entry.Input = Resolve(entry.Input, baseUri);
         Validate(document);
         return document;
@@ -73,7 +73,7 @@ public static class FlyleafPlaylistSerializer
         var text = new StringBuilder("#EXTM3U\n");
         foreach (var entry in document.Entries)
         {
-            if (entry.Input.IndexOfAny(['\r', '\n']) >= 0) throw new FormatException("M3U inputs cannot contain line breaks.");
+            if (entry.Input.IndexOfAny(['\r', '\n']) >= 0) throw new FormatException("M3U 입력에는 줄 바꿈을 넣을 수 없습니다.");
             var title = (entry.Title ?? "").Replace('\r', ' ').Replace('\n', ' ');
             text.Append("#EXTINF:-1,").Append(title).Append('\n');
             if (entry.Referrer != null) text.Append("#EXTVLCOPT:http-referrer=").Append(entry.Referrer).Append('\n');
@@ -86,14 +86,14 @@ public static class FlyleafPlaylistSerializer
     {
         ArgumentNullException.ThrowIfNull(document);
         if (document.Version != 1 || document.Entries == null || document.Entries.Any(e => e == null || string.IsNullOrWhiteSpace(e.Input)))
-            throw new FormatException("Invalid playlist document.");
+            throw new FormatException("재생목록 문서가 올바르지 않습니다.");
         foreach (var entry in document.Entries)
             foreach (var value in new[] { entry.UserAgent, entry.Referrer })
-                if (value?.Any(c => c is '\r' or '\n' or '\0') == true) throw new FormatException("Playlist HTTP options cannot contain line breaks or null characters.");
+                if (value?.Any(c => c is '\r' or '\n' or '\0') == true) throw new FormatException("재생목록 HTTP 옵션에는 줄 바꿈이나 null 문자를 넣을 수 없습니다.");
     }
     static FlyleafPlaylistDocument ReadM3U(string text)
     {
-        if (IsHls(text)) throw new FormatException("This is an HLS media manifest, not an editable playlist.");
+        if (IsHls(text)) throw new FormatException("편집 가능한 재생목록이 아니라 HLS 미디어 매니페스트입니다.");
         var result = new FlyleafPlaylistDocument();
         string? title = null;
         string? userAgent = null, referrer = null;
@@ -119,10 +119,10 @@ public static class FlyleafPlaylistSerializer
                 if (value.Length >= 2 && value[0] == '"' && value[^1] == '"') value = value[1..^1];
                 if (key.Equals("http-user-agent", StringComparison.OrdinalIgnoreCase)) userAgent = value;
                 else if (key.Equals("http-referrer", StringComparison.OrdinalIgnoreCase)) referrer = value;
-                else throw new FormatException($"Unsupported playlist option '{key}'. HTTP User-Agent and Referer options are supported.");
+                else throw new FormatException($"지원하지 않는 재생목록 옵션입니다: '{key}'. HTTP User-Agent와 Referer 옵션만 지원합니다.");
             }
             else if (line.StartsWith("#KODIPROP:", StringComparison.OrdinalIgnoreCase) || line.StartsWith("#EXTHTTP:", StringComparison.OrdinalIgnoreCase))
-                throw new FormatException("This playlist uses Kodi or EXTHTTP playback options that are not supported by the editable importer.");
+                throw new FormatException("이 재생목록은 편집용 가져오기에서 지원하지 않는 Kodi 또는 EXTHTTP 재생 옵션을 사용합니다.");
             else if (!line.StartsWith('#'))
             {
                 result.Entries.Add(new() { Input = line, Title = string.IsNullOrWhiteSpace(title) ? null : title, UserAgent = userAgent, Referrer = referrer });
@@ -143,7 +143,7 @@ public static class FlyleafPlaylistSerializer
                 files[fileIndex] = value;
             else if (key.StartsWith("Title", StringComparison.OrdinalIgnoreCase) && int.TryParse(key[5..], NumberStyles.None, CultureInfo.InvariantCulture, out var titleIndex)) titles[titleIndex] = value;
         }
-        if (files.Count == 0) throw new FormatException("The PLS playlist contains no File entries.");
+        if (files.Count == 0) throw new FormatException("PLS 재생목록에 File 항목이 없습니다.");
         return new() { Entries = files.Select(pair => new FlyleafPlaylistEntry { Input = pair.Value, Title = titles.GetValueOrDefault(pair.Key) }).ToList() };
     }
     static string Resolve(string input, Uri baseUri)

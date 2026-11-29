@@ -21,25 +21,25 @@ public sealed class FlyleafPlaybackPanel : StackPanel
         new PropertyMetadata(null, (d, _) => { if (((FlyleafPlaybackPanel)d).IsLoaded) ((FlyleafPlaybackPanel)d).Attach(); }));
     public FlyleafPanelContext? Context { get => (FlyleafPanelContext?)GetValue(ContextProperty); set => SetValue(ContextProperty, value); }
 
-    readonly TextBlock position = Text("No media open", true);
+    readonly TextBlock position = Text("열린 미디어 없음", true);
     readonly TextBlock feedback = Text("", true);
-    readonly Button play = Button("Play");
-    readonly Button stop = Button("Stop");
-    readonly Button backward = Button("Seek back");
-    readonly Button forward = Button("Seek forward");
+    readonly Button play = Button("재생");
+    readonly Button stop = Button("정지");
+    readonly Button backward = Button("뒤로 탐색");
+    readonly Button forward = Button("앞으로 탐색");
     readonly TextBox jump = Input("00:00:00");
-    readonly Button jumpButton = Button("Go");
+    readonly Button jumpButton = Button("이동");
     readonly TextBox speed = Input("1");
-    readonly Button speedSet = Button("Set");
-    readonly ComboBox speedPresets = new() { Width = 96, ToolTip = "Common speed multipliers" };
-    readonly CheckBox repeat = new() { Content = "Repeat current item" };
-    readonly CheckBox reverse = new() { Content = "Reverse video" };
-    readonly Button previousFrame = Button("Previous frame");
-    readonly Button nextFrame = Button("Next frame");
+    readonly Button speedSet = Button("적용");
+    readonly ComboBox speedPresets = new() { Width = 96, ToolTip = "자주 쓰는 재생 속도 배율" };
+    readonly CheckBox repeat = new() { Content = "현재 항목 반복" };
+    readonly CheckBox reverse = new() { Content = "영상 역재생" };
+    readonly Button previousFrame = Button("이전 프레임");
+    readonly Button nextFrame = Button("다음 프레임");
     readonly StackPanel chapters = new();
-    readonly TextBlock noChapters = Text("No chapters in this input.", true);
-    readonly Button record = Button("Start recording…");
-    readonly Button snapshot = Button("Save snapshot…");
+    readonly TextBlock noChapters = Text("이 미디어에는 챕터가 없습니다.", true);
+    readonly Button record = Button("녹화 시작…");
+    readonly Button snapshot = Button("스크린샷 저장…");
     readonly List<Demuxer.Chapter> shownChapters = [];
     FlyleafPanelContext? observedContext;
     Player? player;
@@ -54,22 +54,22 @@ public sealed class FlyleafPlaybackPanel : StackPanel
         reverse.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle");
         reverse.Margin = new Thickness(0, 10, 0, 0);
         Children.Add(feedback);
-        Children.Add(Section("Transport", Row(play, stop), position, Row(backward, forward),
-            Text("Jump to time · hh:mm:ss", true), Row(jump, jumpButton)));
-        var multiplier = Text("Multiplier (0.125–16×)", true);
+        Children.Add(Section("재생 제어", Row(play, stop), position, Row(backward, forward),
+            Text("시간으로 이동 · hh:mm:ss", true), Row(jump, jumpButton)));
+        var multiplier = Text("배율 (0.125–16×)", true);
         multiplier.Margin = new Thickness(0);
         AutomationProperties.SetLabeledBy(speed, multiplier);
-        AutomationProperties.SetName(speedPresets, "Common speeds");
+        AutomationProperties.SetName(speedPresets, "자주 쓰는 재생 속도");
         speedPresets.SetResourceReference(StyleProperty, "FlyleafME.ComboBoxStyle");
-        speedPresets.Items.Add(new ComboBoxItem { Content = "Presets", IsEnabled = false });
+        speedPresets.Items.Add(new ComboBoxItem { Content = "프리셋", IsEnabled = false });
         foreach (var rate in FlyleafPlaybackActions.SpeedPresets)
             speedPresets.Items.Add(new ComboBoxItem { Content = $"{SpeedText(rate)}×", Tag = rate });
         speedPresets.SelectedIndex = 0;
-        Children.Add(Section("Speed", multiplier, Row(speed, speedSet, speedPresets)));
-        Children.Add(Section("Playback mode", repeat, reverse));
-        Children.Add(Section("Frame stepping", Row(previousFrame, nextFrame)));
-        Children.Add(Section("Chapters", noChapters, new ScrollViewer { Content = chapters, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }));
-        Children.Add(Section("Capture", Row(record, snapshot)));
+        Children.Add(Section("재생 속도", multiplier, Row(speed, speedSet, speedPresets)));
+        Children.Add(Section("재생 모드", repeat, reverse));
+        Children.Add(Section("프레임 단위 이동", Row(previousFrame, nextFrame)));
+        Children.Add(Section("챕터", noChapters, new ScrollViewer { Content = chapters, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }));
+        Children.Add(Section("캡처", Row(record, snapshot)));
         play.Click += (_, _) => Run(p => { p.TogglePlayPause(); return null; });
         stop.Click += (_, _) => Run(p => { p.Stop(); return null; });
         backward.Click += (_, _) => Run(p => { if (FlyleafPlaybackActions.CanSeek(p)) p.SeekBackward(); return null; });
@@ -198,14 +198,14 @@ public sealed class FlyleafPlaybackPanel : StackPanel
         if (timeOnly && seconds == shownPositionSecond) return;
         shownPositionSecond = seconds;
         position.Text = playable
-            ? $"{Time(ticks)} / {Time(target!.Duration)}{(target.IsLive ? " · Live" : "")}" : "No playable media";
+            ? $"{Time(ticks)} / {Time(target!.Duration)}{(target.IsLive ? " · 라이브" : "")}" : "재생할 수 있는 미디어 없음";
     }
     void Refresh()
     {
         refreshing = true;
         var available = player is { IsDisposed: false };
         var playable = FlyleafPlaybackActions.CanPlay(player) && !busy;
-        play.IsEnabled = playable; play.Content = player?.IsPlaying == true ? "Pause" : "Play";
+        play.IsEnabled = playable; play.Content = player?.IsPlaying == true ? "일시정지" : "재생";
         stop.IsEnabled = playable && player?.Status != Status.Stopped;
         backward.IsEnabled = forward.IsEnabled = jump.IsEnabled = jumpButton.IsEnabled = FlyleafPlaybackActions.CanSeek(player) && !busy;
         speed.IsEnabled = speedSet.IsEnabled = speedPresets.IsEnabled = playable;
@@ -220,7 +220,7 @@ public sealed class FlyleafPlaybackPanel : StackPanel
         reverse.IsChecked = available && player!.ReversePlayback;
         previousFrame.IsEnabled = nextFrame.IsEnabled = FlyleafPlaybackActions.CanStep(player) && !busy;
         record.IsEnabled = !busy && (playable || available && player!.IsRecording);
-        record.Content = available && player!.IsRecording ? "Stop recording" : "Start recording…";
+        record.Content = available && player!.IsRecording ? "녹화 중지" : "녹화 시작…";
         snapshot.IsEnabled = playable && player!.Video.IsOpened && player.Renderer != null;
         chapters.IsEnabled = playable;
         RefreshPosition(); RefreshChapters(); refreshing = false;
@@ -248,7 +248,7 @@ public sealed class FlyleafPlaybackPanel : StackPanel
             || double.TryParse(speed.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out rate))
             || !double.IsFinite(rate) || rate < 0.125 || rate > 16)
         {
-            feedback.Text = "Enter a multiplier between 0.125 and 16.";
+            feedback.Text = "0.125에서 16 사이의 배율을 입력하세요.";
             return;
         }
         ApplySpeed(rate);
@@ -264,7 +264,7 @@ public sealed class FlyleafPlaybackPanel : StackPanel
         if (!FlyleafPlaybackActions.CanSeek(player)) return;
         if (!TimeSpan.TryParseExact(jump.Text, [@"h\:mm\:ss", @"hh\:mm\:ss", @"d\.hh\:mm\:ss"], CultureInfo.InvariantCulture, out var time)
             || time < TimeSpan.Zero || time.Ticks > player!.Duration || time.TotalMilliseconds > int.MaxValue)
-        { feedback.Text = "Enter a time within the media duration, such as 00:12:30."; return; }
+        { feedback.Text = "미디어 길이 안의 시간을 입력하세요 (예: 00:12:30)."; return; }
         var milliseconds = (int)time.TotalMilliseconds;
         Run(p => { if (p.Config.Playback.SeekAccurate) p.SeekAccurate(milliseconds); else p.Seek(milliseconds, time.Ticks > p.CurTime); return null; });
     }
@@ -285,16 +285,16 @@ public sealed class FlyleafPlaybackPanel : StackPanel
     void Record()
     {
         if (player is not { IsDisposed: false } target) return;
-        if (target.IsRecording) { Run(p => { p.StopRecording(); return p.IsRecording ? "Recording could not be stopped." : "Recording stopped."; }); return; }
+        if (target.IsRecording) { Run(p => { p.StopRecording(); return p.IsRecording ? "녹화를 중지할 수 없습니다." : "녹화를 중지했습니다."; }); return; }
         if (!target.CanPlay) return;
         var source = target.Playlist.Selected;
         var extension = target.MainDemuxer.Extension;
         if (string.IsNullOrEmpty(extension)) extension = "mkv";
-        var dialog = new SaveFileDialog { Title = "Record media", Filter = $"Media recording|*.{extension}|All files|*.*", FileName = "Recording", DefaultExt = "." + extension, InitialDirectory = target.Config.Playback.FolderRecordings };
+        var dialog = new SaveFileDialog { Title = "미디어 녹화", Filter = $"미디어 녹화 파일|*.{extension}|모든 파일|*.*", FileName = "Recording", DefaultExt = "." + extension, InitialDirectory = target.Config.Playback.FolderRecordings };
         using var hold = FlyleafPopupActivity.Hold(target);
         if (dialog.ShowDialog(Window.GetWindow(this)) != true || !ReferenceEquals(player, target) || target.IsDisposed || !ReferenceEquals(source, target.Playlist.Selected)) return;
         var path = dialog.FileName;
-        Run(p => { var filename = path; p.StartRecording(ref filename, useRecommendedExtension: false); return p.IsRecording ? $"Recording to {filename}" : "Recording could not be started."; });
+        Run(p => { var filename = path; p.StartRecording(ref filename, useRecommendedExtension: false); return p.IsRecording ? $"녹화 중: {filename}" : "녹화를 시작할 수 없습니다."; });
     }
     void Snapshot()
     {
@@ -303,12 +303,12 @@ public sealed class FlyleafPlaybackPanel : StackPanel
         var preferredFormat = target.Config.Playback.SnapshotFormat?.ToLowerInvariant();
         var filterIndex = preferredFormat switch { "jpg" or "jpeg" => 2, "bmp" => 3, _ => 1 };
         var defaultExtension = filterIndex switch { 2 => ".jpg", 3 => ".bmp", _ => ".png" };
-        var dialog = new SaveFileDialog { Title = "Save snapshot", Filter = "PNG image|*.png|JPEG image|*.jpg|Bitmap image|*.bmp", FilterIndex = filterIndex, DefaultExt = defaultExtension, FileName = "Snapshot", InitialDirectory = target.Config.Playback.FolderSnapshots };
+        var dialog = new SaveFileDialog { Title = "스크린샷 저장", Filter = "PNG 이미지|*.png|JPEG 이미지|*.jpg|비트맵 이미지|*.bmp", FilterIndex = filterIndex, DefaultExt = defaultExtension, FileName = "Snapshot", InitialDirectory = target.Config.Playback.FolderSnapshots };
         using var hold = FlyleafPopupActivity.Hold(target);
         if (dialog.ShowDialog(Window.GetWindow(this)) != true || !ReferenceEquals(player, target) || target.IsDisposed || !ReferenceEquals(source, target.Playlist.Selected)) return;
         var filename = dialog.FileName;
         var format = Path.GetExtension(filename).ToLowerInvariant() switch { ".png" => ImageFormat.Png, ".jpg" or ".jpeg" => ImageFormat.Jpeg, ".bmp" => ImageFormat.Bmp, _ => null };
-        if (format == null) { feedback.Text = "Choose a PNG, JPEG or BMP filename."; return; }
+        if (format == null) { feedback.Text = "PNG, JPEG 또는 BMP 파일 이름을 지정하세요."; return; }
         Run(p =>
         {
             p.TakeSnapshotToFile(filename);

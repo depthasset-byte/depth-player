@@ -25,10 +25,10 @@ public sealed record FlyleafDownloadTarget(string Input, string? Title = null, i
             PlaylistItem[] matches = DirectUrl == null ? [] : items.Where(i => i.DirectUrl == DirectUrl).ToArray();
             item = matches.Length == 1 && matches[0].Title == Title ? matches[0] :
                 position >= 0 && position < items.Length && items[position].Title == Title ? items[position] : null;
-            if (item == null) return "The selected playlist item is no longer available or has changed.";
+            if (item == null) return "선택한 재생목록 항목을 더 이상 사용할 수 없거나 바뀌었습니다.";
         }
         else item = ctx.SuggestItem();
-        if (item == null) return "No media item was resolved.";
+        if (item == null) return "미디어 항목을 확인하지 못했습니다.";
         if (Referrer != null) item.Referrer = Referrer;
         if (UserAgent != null)
         {

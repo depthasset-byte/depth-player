@@ -30,11 +30,11 @@ internal static class FlyleafMenuItems
         {
             if (isCurrent()) target.SortByName(descending, numeric);
         });
-        Sort("Name (A–Z)", descending: false, numeric: false);
-        Sort("Name (Z–A)", descending: true, numeric: false);
+        Sort("이름 (A–Z)", descending: false, numeric: false);
+        Sort("이름 (Z–A)", descending: true, numeric: false);
         Separator(menu);
-        Sort("Name numeric (A–Z)", descending: false, numeric: true);
-        Sort("Name numeric (Z–A)", descending: true, numeric: true);
+        Sort("이름 숫자순 (A–Z)", descending: false, numeric: true);
+        Sort("이름 숫자순 (Z–A)", descending: true, numeric: true);
     }
     internal static void Speed(ItemsControl menu, Player target, Func<bool> isCurrent)
     {
@@ -46,11 +46,11 @@ internal static class FlyleafMenuItems
     }
     internal static void Modes(ItemsControl menu, Player target, Func<bool> isCurrent)
     {
-        Add(menu, "Repeat current item", !target.IsDisposed ? () =>
+        Add(menu, "현재 항목 반복", !target.IsDisposed ? () =>
         {
             if (isCurrent() && !target.IsDisposed) target.LoopPlayback = !target.LoopPlayback;
         } : null, target.LoopPlayback);
-        Add(menu, "Reverse video", (target.ReversePlayback || FlyleafPlaybackActions.CanReverse(target)) && !target.IsDisposed ? () =>
+        Add(menu, "역재생", (target.ReversePlayback || FlyleafPlaybackActions.CanReverse(target)) && !target.IsDisposed ? () =>
         {
             if (isCurrent() && !target.IsDisposed && (target.ReversePlayback || FlyleafPlaybackActions.CanReverse(target))) target.ReversePlayback = !target.ReversePlayback;
         } : null, target.ReversePlayback);

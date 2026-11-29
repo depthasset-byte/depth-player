@@ -148,9 +148,9 @@ public partial class MainWindow : Window
         MediaElement.RegisterDefaultPanels(settings =>
         {
             settings.CustomKeybindingDefaults = customKeybindingDefaults;
-            settings.Pages.Insert(0, new("application", "Application", c => new ApplicationSettings { Context = c }) { IndexOptions = true });
-            settings.Pages.Insert(1, new("profiles", "Profiles", c => new ProfileSettings(this) { Context = c }) { IndexOptions = true });
-            settings.Pages.Insert(2, new("file-associations", "File associations", _ => new FileAssociationSettings(App.Instance.Config)) { IndexOptions = true });
+            settings.Pages.Insert(0, new("application", "프로그램", c => new ApplicationSettings { Context = c }) { IndexOptions = true });
+            settings.Pages.Insert(1, new("profiles", "프로필", c => new ProfileSettings(this) { Context = c }) { IndexOptions = true });
+            settings.Pages.Insert(2, new("file-associations", "파일 연결", _ => new FileAssociationSettings(App.Instance.Config)) { IndexOptions = true });
 
             void RefreshResetDefaults() =>
                 FlyleafSettingsReset.SetDefaults(settings, profiles.GetResetPlayer(Profile));
@@ -171,7 +171,7 @@ public partial class MainWindow : Window
             RememberNormalBounds();
             if (CanCapturePanelLayout) closingPanels = ReadPanelLayout();
         };
-        MediaElement.RegisterPanel(new FlyleafPanelDefinition("review-notes", "Review notes", ReviewNotesPanel.Create)
+        MediaElement.RegisterPanel(new FlyleafPanelDefinition("review-notes", "검토 메모", ReviewNotesPanel.Create)
         {
             AllowedModes = FlyleafPanelModes.Docked | FlyleafPanelModes.Floating,
             AllowedSides = FlyleafPanelSides.Left,
@@ -243,6 +243,7 @@ public partial class MainWindow : Window
         focusOverlay = MediaElement.Host.Overlay;
         if (focusSurface != null) focusSurface.Activated += PlayerWindow_Activated;
         if (focusOverlay != null) focusOverlay.Activated += PlayerWindow_Activated;
+        SuMouseGestures.Attach(MediaElement); // 팟플레이어식 마우스 동작
         RestoreStartupPanels();
         panelLayoutBaseline = ReadPanelLayout();
         // The native surface/overlay now exist; startup focus can still belong
@@ -279,7 +280,7 @@ public partial class MainWindow : Window
     internal void SaveCurrentPanelLayout()
     {
         App.Instance.Config.Window.SaveCurrentPanelLayout(ReadPanelLayout());
-        MediaElement.ShowOSD("Panel layout saved");
+        MediaElement.ShowOSD("패널 배치를 저장했습니다");
     }
 
     internal void ResetPanelLayout()
@@ -589,11 +590,11 @@ public partial class MainWindow : Window
 
     void BuildAccentMenu()
     {
-        foreach (var value in Enum.GetValues<FlyleafAccent>())
+        foreach (var value in Enum.GetValues<FlyleafAccent>().OrderBy(v => v == FlyleafAccent.Su ? -1 : (int)v))
         {
             var header = new StackPanel { Orientation = Orientation.Horizontal };
             header.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center });
-            header.Children.Add(new TextBlock { Text = value.ToString(), VerticalAlignment = VerticalAlignment.Center });
+            header.Children.Add(new TextBlock { Text = AccentLabel(value), VerticalAlignment = VerticalAlignment.Center });
             var item = new MenuItem { Header = header, Tag = value, IsCheckable = true };
             item.SetResourceReference(StyleProperty, "FlyleafME.ThemeMenuItemStyle"); item.Click += AccentMenu_Click;
             AccentMenu.Items.Add(item);
@@ -602,11 +603,27 @@ public partial class MainWindow : Window
         separator.SetResourceReference(StyleProperty, "FlyleafME.ThemeMenuSeparatorStyle");
         AccentMenu.Items.Add(separator);
 
-        var edit = new MenuItem { Header = "Edit custom color…" };
+        var edit = new MenuItem { Header = "사용자 지정 색 편집…" };
         edit.SetResourceReference(StyleProperty, "FlyleafME.ThemeMenuItemStyle");
         edit.Click += EditCustomAccent_Click;
         AccentMenu.Items.Add(edit);
     }
+
+    static string AccentLabel(FlyleafAccent accent) => accent switch
+    {
+        FlyleafAccent.Su => "Su 아쿠아 (기본)",
+        FlyleafAccent.Blue => "파랑",
+        FlyleafAccent.Violet => "보라",
+        FlyleafAccent.Teal => "청록",
+        FlyleafAccent.Amber => "호박색",
+        FlyleafAccent.Firebrick => "적갈색",
+        FlyleafAccent.Rose => "장미색",
+        FlyleafAccent.Orange => "주황",
+        FlyleafAccent.Emerald => "에메랄드",
+        FlyleafAccent.Slate => "슬레이트",
+        FlyleafAccent.Custom => "사용자 지정",
+        _ => accent.ToString()
+    };
 
     void Window_DpiChanged(object sender, DpiChangedEventArgs e)
     {
@@ -873,7 +890,7 @@ public partial class MainWindow : Window
     void MediaElement_MenuBuilding(object? sender, FlyleafMenuBuildingEventArgs e)
     {
         AddDownloadsMenu(e.Menu);
-        var window = new MenuItem { Header = "Window" };
+        var window = new MenuItem { Header = "창" };
         window.SetResourceReference(StyleProperty, "FlyleafME.ThemeMenuItemStyle");
         void Add(string caption, Action action, bool selected = false, string? shortcut = null)
         {
@@ -890,17 +907,17 @@ public partial class MainWindow : Window
             window.Items.Add(separator);
         }
 
-        Add("New window", OpenNewPlayerWindow, shortcut: "app.newWindow");
+        Add("새 창", OpenNewPlayerWindow, shortcut: "app.newWindow");
         Separator();
-        Add("Always on top", () => Topmost = !Topmost, Topmost);
-        Add("Keep window aspect ratio", () =>
+        Add("항상 위", () => Topmost = !Topmost, Topmost);
+        Add("창 화면 비율 유지", () =>
         {
             App.Instance.Config.Window.KeepWindowRatioOnResize = !App.Instance.Config.Window.KeepWindowRatioOnResize;
             if (App.Instance.Config.Window.KeepWindowRatioOnResize) ApplyVideoWindowRatio();
         }, App.Instance.Config.Window.KeepWindowRatioOnResize);
-        Add("Save current layout", SaveCurrentPanelLayout);
+        Add("현재 배치 저장", SaveCurrentPanelLayout);
         Separator();
-        Add("Close window", ClosePlayerWindow, shortcut: "app.closeWindow");
+        Add("창 닫기", ClosePlayerWindow, shortcut: "app.closeWindow");
         e.Menu.Items.Add(window);
     }
 
@@ -929,7 +946,7 @@ public partial class MainWindow : Window
         bool maximized = WindowState == WindowState.Maximized;
         UpdateWindowActions();
         MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
-        MaximizeButton.ToolTip = maximized ? "Restore" : "Maximize";
+        MaximizeButton.ToolTip = maximized ? "이전 크기로 복원" : "최대화";
     }
 
     internal void ActivateFromTray()
@@ -941,7 +958,7 @@ public partial class MainWindow : Window
 
     void QueueSearch_Click(object sender, RoutedEventArgs e) => MediaElement.ShowQueueSearch();
     void QueueSearch_ToolTipOpening(object sender, ToolTipEventArgs e) => QueueSearchButton.ToolTip =
-        MediaElement.QueueSearchShortcut is { } shortcut ? $"Search queue ({shortcut})" : "Search queue";
+        MediaElement.QueueSearchShortcut is { } shortcut ? $"재생목록 검색 ({shortcut})" : "재생목록 검색";
 
     void Close_Click(object sender, RoutedEventArgs e) => Close();
 
@@ -954,7 +971,7 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Text.Json.JsonException or NotSupportedException)
         {
             System.Diagnostics.Trace.TraceError(ex.ToString());
-            if (IsLoaded) MediaElement.ShowOSD("Could not retain profile changes.");
+            if (IsLoaded) MediaElement.ShowOSD("프로필 변경 사항을 유지하지 못했습니다.");
         }
     }
 

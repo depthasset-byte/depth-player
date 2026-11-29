@@ -581,7 +581,7 @@
     </Style>
     <Style x:Key="FlyleafME.PlaybackTagButtonStyle" TargetType="Button" BasedOn="{StaticResource FlyleafME.PlaybackIconButtonStyle}">
         <Setter Property="Width" Value="Auto"/><Setter Property="MinWidth" Value="28"/>
-        <Setter Property="Padding" Value="6,0"/><Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="Padding" Value="6,0"/><Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic"/>
         <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
             <Border x:Name="Plate" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
@@ -663,10 +663,10 @@
                     <Grid x:Name="PART_ControlsRow" Grid.Row="1" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel x:Name="PART_TransportGroup" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
-                            <Button x:Name="PART_Previous" Content="&#xE892;" ToolTip="Previous item" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Previous" Content="&#xE892;" ToolTip="이전 항목" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Visibility="{Binding ShowItemNavigation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource FlyleafME.QueueControlVisibility}}"
                                     Command="{Binding PreviousCommand, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding HasPrevious, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <Button x:Name="PART_Play" Width="34" Height="34" Margin="2,0" FontSize="16" ToolTip="Play / Pause"
+                            <Button x:Name="PART_Play" Width="34" Height="34" Margin="2,0" FontSize="16" ToolTip="재생 / 일시정지"
                                     Command="{Binding Player.Commands.TogglePlayPause, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding CanPlay, RelativeSource={RelativeSource TemplatedParent}}">
                                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource FlyleafME.PlaybackIconButtonStyle}">
                                     <Setter Property="Background" Value="{DynamicResource FlyleafME.AccentBrush}"/>
@@ -675,26 +675,26 @@
                                     <Style.Triggers><DataTrigger Binding="{Binding IsPlaying, RelativeSource={RelativeSource TemplatedParent}}" Value="True"><Setter Property="Content" Value="&#xE769;"/></DataTrigger></Style.Triggers>
                                 </Style></Button.Style>
                             </Button>
-                            <Button x:Name="PART_Next" Content="&#xE893;" ToolTip="Next item" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Next" Content="&#xE893;" ToolTip="다음 항목" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Visibility="{Binding ShowItemNavigation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource FlyleafME.QueueControlVisibility}}"
                                     Command="{Binding NextCommand, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding HasNext, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <Button x:Name="PART_Stop" Content="&#xE71A;" ToolTip="Stop" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Stop" Content="&#xE71A;" ToolTip="정지" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Command="{Binding Player.Commands.Stop, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding CanStop, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </StackPanel>
                         <StackPanel x:Name="PART_SourceGroup" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-                            <Button x:Name="PART_Video" ToolTip="Video format and streams" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding HasVideo, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Button x:Name="PART_Video" ToolTip="영상 형식과 스트림" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding HasVideo, RelativeSource={RelativeSource TemplatedParent}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE714;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="PART_VideoDetail" Text="{Binding VideoLabel, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="144" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="PART_Audio" ToolTip="Audio streams" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding HasAudio, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Button x:Name="PART_Audio" ToolTip="오디오 스트림" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding HasAudio, RelativeSource={RelativeSource TemplatedParent}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="PART_AudioDetail" Text="{Binding AudioLabel, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="86" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="PART_Subtitles" ToolTip="Subtitle streams and appearance" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding CanPlay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Button x:Name="PART_Subtitles" ToolTip="자막 스트림과 모양" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding CanPlay, RelativeSource={RelativeSource TemplatedParent}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="CC" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="PART_SubtitleDetail" Text="{Binding SubtitlesLabel, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="38" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" VerticalAlignment="Center"/>
@@ -703,7 +703,7 @@
                         </StackPanel>
                         <StackPanel x:Name="PART_UtilityGroup" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                             <Button x:Name="PART_Speed" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
-                                    ToolTip="{Binding SpeedToolTip, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.Name="Playback speed"
+                                    ToolTip="{Binding SpeedToolTip, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.Name="재생 속도"
                                     IsEnabled="{Binding CanPlay, RelativeSource={RelativeSource TemplatedParent}}">
                                 <Grid Width="18" Height="18">
                                     <Path Data="M 4.25,14.75 A 7,7 0 1 1 13.75,14.75 M 4.5,10 L 5.5,10 M 12.5,10 L 13.5,10"
@@ -729,7 +729,7 @@
                                     Minimum="0" Maximum="{Binding Player.Config.Audio.VolumeMax, RelativeSource={RelativeSource TemplatedParent}}"
                                     Value="{Binding Player.Audio.Volume, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                     IsEnabled="{Binding CanAdjustVolume, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <Button x:Name="PART_Playlist" ToolTip="Queue" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Playlist" ToolTip="재생목록" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     IsEnabled="{Binding CanOpenQueue, RelativeSource={RelativeSource TemplatedParent}}">
                                 <Grid Width="18" Height="18">
                                     <Path Data="M 8.5,5 L 15.5,5 M 8.5,9 L 15.5,9 M 8.5,13 L 15.5,13"
@@ -739,19 +739,19 @@
                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Grid>
                             </Button>
-                            <Button x:Name="PART_Settings" Content="&#xE713;" ToolTip="Settings" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}" IsEnabled="{Binding CanOpenSettings, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <Button x:Name="PART_More" Content="&#xE712;" ToolTip="More playback options" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"/>
-                            <Button x:Name="PART_Fullscreen" Content="&#xE740;" ToolTip="Fullscreen / normal" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Settings" Content="&#xE713;" ToolTip="설정" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}" IsEnabled="{Binding CanOpenSettings, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <Button x:Name="PART_More" Content="&#xE712;" ToolTip="재생 옵션 더 보기" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"/>
+                            <Button x:Name="PART_Fullscreen" Content="&#xE740;" ToolTip="전체 화면 / 기본 화면" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Command="{Binding Player.Commands.ToggleFullScreen, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </StackPanel>
                         <Popup x:Name="PART_VolumePopup" Grid.Column="2" Placement="Top" VerticalOffset="-8" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
                             <Border Padding="8,10" CornerRadius="7" DataContext="{Binding RelativeSource={RelativeSource TemplatedParent}}"
                                     Background="{DynamicResource FlyleafME.OverlayBrush}" BorderBrush="{DynamicResource FlyleafME.OverlayBorderBrush}" BorderThickness="1">
                                 <StackPanel HorizontalAlignment="Center" IsEnabled="{Binding CanAdjustVolume}">
-                                    <TextBlock Text="Volume" FontSize="10" Margin="0,0,0,6" Foreground="{DynamicResource FlyleafME.OverlaySecondaryTextBrush}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="볼륨" FontSize="10" Margin="0,0,0,6" Foreground="{DynamicResource FlyleafME.OverlaySecondaryTextBrush}" HorizontalAlignment="Center"/>
                                     <Slider Orientation="Vertical" Style="{StaticResource FlyleafME.PlaybackVerticalVolumeStyle}" Minimum="0" Maximum="{Binding Player.Config.Audio.VolumeMax}"
                                             Value="{Binding Player.Audio.Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                    <Button Content="{Binding VolumeIcon}" ToolTip="Mute / Unmute" Margin="0,6,0,0" Command="{Binding Player.Commands.ToggleMute}" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"/>
+                                    <Button Content="{Binding VolumeIcon}" ToolTip="음소거 / 해제" Margin="0,6,0,0" Command="{Binding Player.Commands.ToggleMute}" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"/>
                                 </StackPanel>
                             </Border>
                         </Popup>
@@ -802,10 +802,10 @@
                         </StackPanel>
                     </Grid>
                         <StackPanel x:Name="PART_TransportGroup" Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,7,0">
-                            <Button x:Name="PART_Previous" Content="&#xE892;" AutomationProperties.Name="Previous item" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Previous" Content="&#xE892;" AutomationProperties.Name="이전 항목" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Visibility="{Binding ShowItemNavigation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource FlyleafME.QueueControlVisibility}}"
                                     Command="{Binding PreviousCommand, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding HasPrevious, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <Button x:Name="PART_Play" Width="52" Height="28" Margin="2,0" FontSize="16" AutomationProperties.Name="Play / Pause"
+                            <Button x:Name="PART_Play" Width="52" Height="28" Margin="2,0" FontSize="16" AutomationProperties.Name="재생 / 일시정지"
                                     Command="{Binding Player.Commands.TogglePlayPause, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding CanPlay, RelativeSource={RelativeSource TemplatedParent}}">
                                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource FlyleafME.PlaybackIconButtonStyle}">
                                     <Setter Property="Background" Value="{DynamicResource FlyleafME.AccentBrush}"/>
@@ -823,26 +823,26 @@
                                     <Style.Triggers><DataTrigger Binding="{Binding IsPlaying, RelativeSource={RelativeSource TemplatedParent}}" Value="True"><Setter Property="Content" Value="&#xE769;"/></DataTrigger></Style.Triggers>
                                 </Style></Button.Style>
                             </Button>
-                            <Button x:Name="PART_Next" Content="&#xE893;" AutomationProperties.Name="Next item" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Next" Content="&#xE893;" AutomationProperties.Name="다음 항목" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Visibility="{Binding ShowItemNavigation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource FlyleafME.QueueControlVisibility}}"
                                     Command="{Binding NextCommand, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding HasNext, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <Button x:Name="PART_Stop" Content="&#xE71A;" AutomationProperties.Name="Stop" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Stop" Content="&#xE71A;" AutomationProperties.Name="정지" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Command="{Binding Player.Commands.Stop, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding CanStop, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </StackPanel>
                         <StackPanel x:Name="PART_SourceGroup" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Visibility="Collapsed">
-                            <Button x:Name="PART_Video" AutomationProperties.Name="Video format and streams" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding HasVideo, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Button x:Name="PART_Video" AutomationProperties.Name="영상 형식과 스트림" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding HasVideo, RelativeSource={RelativeSource TemplatedParent}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE714;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="PART_VideoDetail" Text="{Binding VideoLabel, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="144" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="PART_Audio" AutomationProperties.Name="Audio streams" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding HasAudio, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Button x:Name="PART_Audio" AutomationProperties.Name="오디오 스트림" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding HasAudio, RelativeSource={RelativeSource TemplatedParent}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="PART_AudioDetail" Text="{Binding AudioLabel, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="86" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="PART_Subtitles" AutomationProperties.Name="Subtitle streams and appearance" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding CanPlay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Button x:Name="PART_Subtitles" AutomationProperties.Name="자막 스트림과 모양" Style="{StaticResource FlyleafME.PlaybackTagButtonStyle}" IsEnabled="{Binding CanPlay, RelativeSource={RelativeSource TemplatedParent}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="CC" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="PART_SubtitleDetail" Text="{Binding SubtitlesLabel, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="38" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" VerticalAlignment="Center"/>
@@ -851,7 +851,7 @@
                         </StackPanel>
                         <StackPanel x:Name="PART_UtilityGroup" Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="7,0,0,0">
                             <Button x:Name="PART_Speed" Visibility="Collapsed" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
-                                    AutomationProperties.Name="Playback speed"
+                                    AutomationProperties.Name="재생 속도"
                                     IsEnabled="{Binding CanPlay, RelativeSource={RelativeSource TemplatedParent}}">
                                 <Grid Width="18" Height="18">
                                     <Path Data="M 4.25,14.75 A 7,7 0 1 1 13.75,14.75 M 4.5,10 L 5.5,10 M 12.5,10 L 13.5,10"
@@ -874,7 +874,7 @@
                                           Visibility="Collapsed"/>
                             <Button x:Name="PART_Volume" AutomationProperties.Name="{Binding VolumeToolTip, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}" IsEnabled="{Binding CanAdjustVolume, RelativeSource={RelativeSource TemplatedParent}}"/>
                             <me:FlyleafVolumeWedge x:Name="PART_HorizontalVolume" Width="88" Height="28" Margin="2,0,5,0" Focusable="False" Cursor="Hand"
-                                    AutomationProperties.Name="Volume"
+                                    AutomationProperties.Name="볼륨"
                                     Minimum="0" Maximum="{Binding Player.Config.Audio.VolumeMax, RelativeSource={RelativeSource TemplatedParent}}"
                                     Value="{Binding Player.Audio.Volume, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                     IsEnabled="{Binding CanAdjustVolume, RelativeSource={RelativeSource TemplatedParent}}">
@@ -882,8 +882,8 @@
                             </me:FlyleafVolumeWedge>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Button x:Name="PART_Settings" Content="&#xE713;" AutomationProperties.Name="Settings" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}" IsEnabled="{Binding CanOpenSettings, RelativeSource={RelativeSource TemplatedParent}}"/>
-                                <Button x:Name="PART_Playlist" Grid.Column="1" AutomationProperties.Name="Queue" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                                <Button x:Name="PART_Settings" Content="&#xE713;" AutomationProperties.Name="설정" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}" IsEnabled="{Binding CanOpenSettings, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <Button x:Name="PART_Playlist" Grid.Column="1" AutomationProperties.Name="재생목록" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                         IsEnabled="{Binding CanOpenQueue, RelativeSource={RelativeSource TemplatedParent}}">
                                     <Grid Width="18" Height="18">
                                         <Path Data="M 8.5,5 L 15.5,5 M 8.5,9 L 15.5,9 M 8.5,13 L 15.5,13"
@@ -894,27 +894,27 @@
                                     </Grid>
                                 </Button>
                             </Grid>
-                            <Button x:Name="PART_More" AutomationProperties.Name="More playback options" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}">
+                            <Button x:Name="PART_More" AutomationProperties.Name="재생 옵션 더 보기" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}">
                                 <Grid Width="16" Height="18">
                                     <Ellipse Width="2.5" Height="2.5" VerticalAlignment="Top" Margin="0,3,0,0" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                     <Ellipse Width="2.5" Height="2.5" VerticalAlignment="Center" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                     <Ellipse Width="2.5" Height="2.5" VerticalAlignment="Bottom" Margin="0,0,0,3" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Grid>
                             </Button>
-                            <Button x:Name="PART_Fullscreen" Content="&#xE740;" AutomationProperties.Name="Fullscreen / normal" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
+                            <Button x:Name="PART_Fullscreen" Content="&#xE740;" AutomationProperties.Name="전체 화면 / 기본 화면" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Command="{Binding Player.Commands.ToggleFullScreen, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </StackPanel>
                         <Popup x:Name="PART_VolumePopup" Grid.Row="1" Grid.Column="2" Placement="Top" VerticalOffset="-8" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
                             <Border Padding="8,10" CornerRadius="7" DataContext="{Binding RelativeSource={RelativeSource TemplatedParent}}"
                                     Background="{DynamicResource FlyleafME.OverlayBrush}" BorderBrush="{DynamicResource FlyleafME.OverlayBorderBrush}" BorderThickness="1">
                                 <StackPanel HorizontalAlignment="Center" IsEnabled="{Binding CanAdjustVolume}">
-                                    <TextBlock Text="Volume" FontSize="10" Margin="0,0,0,6" Foreground="{DynamicResource FlyleafME.OverlaySecondaryTextBrush}" HorizontalAlignment="Center"/>
-                                    <me:FlyleafVolumeWedge Orientation="Vertical" Width="28" Height="110" Focusable="False" Cursor="Hand" AutomationProperties.Name="Volume"
+                                    <TextBlock Text="볼륨" FontSize="10" Margin="0,0,0,6" Foreground="{DynamicResource FlyleafME.OverlaySecondaryTextBrush}" HorizontalAlignment="Center"/>
+                                    <me:FlyleafVolumeWedge Orientation="Vertical" Width="28" Height="110" Focusable="False" Cursor="Hand" AutomationProperties.Name="볼륨"
                                             Minimum="0" Maximum="{Binding Player.Config.Audio.VolumeMax}"
                                             Value="{Binding Player.Audio.Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                                         <me:FlyleafVolumeWedge.Template><ControlTemplate TargetType="me:FlyleafVolumeWedge"><Border Background="Transparent"/></ControlTemplate></me:FlyleafVolumeWedge.Template>
                                     </me:FlyleafVolumeWedge>
-                                    <Button Content="{Binding VolumeIcon}" AutomationProperties.Name="Mute / Unmute" Margin="0,6,0,0" Command="{Binding Player.Commands.ToggleMute}" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"/>
+                                    <Button Content="{Binding VolumeIcon}" AutomationProperties.Name="음소거 / 해제" Margin="0,6,0,0" Command="{Binding Player.Commands.ToggleMute}" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"/>
                                 </StackPanel>
                             </Border>
                         </Popup>
@@ -925,7 +925,7 @@
                         Opacity="0" Focusable="True" FocusVisualStyle="{x:Null}"
                         KeyboardNavigation.AcceptsReturn="True" Cursor="Hand"
                         Background="{DynamicResource FlyleafME.PlaybackTrackBrush}" Foreground="{DynamicResource FlyleafME.OverlayTextBrush}"
-                        AutomationProperties.Name="Pin full playback bar">
+                        AutomationProperties.Name="재생바 고정">
                     <Button.Template><ControlTemplate TargetType="Button">
                         <Border x:Name="Tab" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource FlyleafME.BorderBrush}"
                                 BorderThickness="1,1,1,0" CornerRadius="3,3,0,0">

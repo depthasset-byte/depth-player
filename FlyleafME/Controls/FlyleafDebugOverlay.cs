@@ -22,21 +22,21 @@ sealed class FlyleafDebugOverlay : Border
         BorderThickness = new Thickness(1);
         SetResourceReference(BackgroundProperty, "FlyleafME.OverlayBrush");
         SetResourceReference(BorderBrushProperty, "FlyleafME.OverlayBorderBrush");
-        AutomationProperties.SetName(this, "Playback debug overlay");
+        AutomationProperties.SetName(this, "재생 디버그 오버레이");
 
         tabs.SetResourceReference(StyleProperty, "FlyleafME.DebugTabsStyle");
-        tabs.Items.Add(CreateTab("Playback",
-            [("Source", source.SourceSection)],
-            [("Playback", source.PlaybackSection), ("Statistics", source.PlaybackStatisticsSection)]));
-        tabs.Items.Add(CreateTab("Video",
-            [("Input", source.VideoSection)],
-            [("Processing and output", source.ProcessingSection), ("Statistics", source.VideoStatisticsSection)]));
-        tabs.Items.Add(CreateTab("Audio",
-            [("Input", source.AudioSection)],
-            [("Output", source.AudioOutputSection), ("Statistics", source.AudioStatisticsSection)]));
-        tabs.Items.Add(CreateTab("Subtitles",
-            [("Input", source.SubtitleSection)],
-            [("Rendering", source.SubtitleRenderingSection)]));
+        tabs.Items.Add(CreateTab("재생",
+            [("소스", source.SourceSection)],
+            [("재생", source.PlaybackSection), ("통계", source.PlaybackStatisticsSection)]));
+        tabs.Items.Add(CreateTab("영상",
+            [("입력", source.VideoSection)],
+            [("처리 및 출력", source.ProcessingSection), ("통계", source.VideoStatisticsSection)]));
+        tabs.Items.Add(CreateTab("오디오",
+            [("입력", source.AudioSection)],
+            [("출력", source.AudioOutputSection), ("통계", source.AudioStatisticsSection)]));
+        tabs.Items.Add(CreateTab("자막",
+            [("입력", source.SubtitleSection)],
+            [("렌더링", source.SubtitleRenderingSection)]));
         tabs.SelectedIndex = 0;
         Child = tabs;
 

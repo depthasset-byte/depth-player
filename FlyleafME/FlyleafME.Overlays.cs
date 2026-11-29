@@ -105,25 +105,25 @@ public partial class FlyleafME
     {
         DisplayPlayerProperty(sender, e);
         if (e.PropertyName is nameof(Player.Renderer) or nameof(Player.IsDisposed)) QueueSubtitleText();
-        if (e.PropertyName == nameof(Player.Speed)) Feedback(sender, () => $"Speed ×{overlayPlayer!.Speed:0.###}");
-        if (e.PropertyName == nameof(Player.IsRecording)) Feedback(sender, () => overlayPlayer!.IsRecording ? "Recording started" : "Recording stopped");
+        if (e.PropertyName == nameof(Player.Speed)) Feedback(sender, () => $"재생 속도 ×{overlayPlayer!.Speed:0.###}");
+        if (e.PropertyName == nameof(Player.IsRecording)) Feedback(sender, () => overlayPlayer!.IsRecording ? "녹화 시작" : "녹화 중지");
     }
     void TextAudioChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
-            case nameof(Audio.Enabled): Feedback(sender, () => overlayPlayer!.Audio.Enabled ? "Audio on" : "Audio off", playbackOnly: true); break;
-            case nameof(Audio.Volume): Feedback(sender, () => $"Volume {overlayPlayer!.Audio.Volume}%"); break;
-            case nameof(Audio.Mute): Feedback(sender, () => overlayPlayer!.Audio.Mute ? "Muted" : $"Unmuted · {overlayPlayer.Audio.Volume}%"); break;
-            case nameof(Audio.Delay): Feedback(sender, () => $"Audio delay {overlayPlayer!.Audio.Delay / (double)TimeSpan.TicksPerMillisecond:0.###} ms", playbackOnly: true); break;
+            case nameof(Audio.Enabled): Feedback(sender, () => overlayPlayer!.Audio.Enabled ? "오디오 켬" : "오디오 끔", playbackOnly: true); break;
+            case nameof(Audio.Volume): Feedback(sender, () => $"볼륨 {overlayPlayer!.Audio.Volume}%"); break;
+            case nameof(Audio.Mute): Feedback(sender, () => overlayPlayer!.Audio.Mute ? "음소거" : $"음소거 해제 · {overlayPlayer.Audio.Volume}%"); break;
+            case nameof(Audio.Delay): Feedback(sender, () => $"오디오 싱크 {overlayPlayer!.Audio.Delay / (double)TimeSpan.TicksPerMillisecond:0.###} ms", playbackOnly: true); break;
         }
     }
     void TextSubtitlesChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(Subtitles.SubsText) or nameof(Subtitles.Enabled) or nameof(Subtitles.IsOpened) or nameof(Subtitles.SubsRenderer))
             QueueSubtitleText();
-        if (e.PropertyName == nameof(Subtitles.Delay)) Feedback(sender, () => $"Subtitle delay {overlayPlayer!.Subtitles.Delay / (double)TimeSpan.TicksPerMillisecond:0.###} ms", playbackOnly: true);
-        if (e.PropertyName == nameof(Subtitles.Enabled)) Feedback(sender, () => overlayPlayer!.Subtitles.Enabled ? "Subtitles on" : "Subtitles off", playbackOnly: true);
+        if (e.PropertyName == nameof(Subtitles.Delay)) Feedback(sender, () => $"자막 싱크 {overlayPlayer!.Subtitles.Delay / (double)TimeSpan.TicksPerMillisecond:0.###} ms", playbackOnly: true);
+        if (e.PropertyName == nameof(Subtitles.Enabled)) Feedback(sender, () => overlayPlayer!.Subtitles.Enabled ? "자막 켬" : "자막 끔", playbackOnly: true);
     }
     void TextVideoChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -131,11 +131,11 @@ public partial class FlyleafME
     }
     void TextRendererChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Renderer.Rotation)) Feedback(sender, () => $"Rotation {overlayRenderer!.Rotation}°", playbackOnly: true);
-        if (e.PropertyName == nameof(Renderer.Zoom)) Feedback(sender, () => $"Zoom {overlayRenderer!.Zoom:0.###}%", playbackOnly: true);
-        if (e.PropertyName == nameof(Renderer.AspectRatio)) Feedback(sender, () => $"Aspect ratio · {overlayRenderer!.AspectRatio}", playbackOnly: true);
-        if (e.PropertyName == nameof(Renderer.HFlip)) Feedback(sender, () => overlayRenderer!.HFlip ? "Horizontal flip on" : "Horizontal flip off", playbackOnly: true);
-        if (e.PropertyName == nameof(Renderer.VFlip)) Feedback(sender, () => overlayRenderer!.VFlip ? "Vertical flip on" : "Vertical flip off", playbackOnly: true);
+        if (e.PropertyName == nameof(Renderer.Rotation)) Feedback(sender, () => $"회전 {overlayRenderer!.Rotation}°", playbackOnly: true);
+        if (e.PropertyName == nameof(Renderer.Zoom)) Feedback(sender, () => $"확대/축소 {overlayRenderer!.Zoom:0.###}%", playbackOnly: true);
+        if (e.PropertyName == nameof(Renderer.AspectRatio)) Feedback(sender, () => $"화면 비율 · {overlayRenderer!.AspectRatio}", playbackOnly: true);
+        if (e.PropertyName == nameof(Renderer.HFlip)) Feedback(sender, () => overlayRenderer!.HFlip ? "좌우 반전 켬" : "좌우 반전 끔", playbackOnly: true);
+        if (e.PropertyName == nameof(Renderer.VFlip)) Feedback(sender, () => overlayRenderer!.VFlip ? "상하 반전 켬" : "상하 반전 끔", playbackOnly: true);
     }
     void TextViewportChanged(object? sender, EventArgs e) => QueueSubtitleText();
     void Feedback(object? source, Func<string> text, bool playbackOnly = false)

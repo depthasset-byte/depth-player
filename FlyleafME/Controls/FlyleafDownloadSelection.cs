@@ -11,9 +11,9 @@ internal sealed record FlyleafDownloadSelection(string ItemTitle, int ItemIndex,
     internal void Apply(Downloader d)
     {
         var ctx = d.DecCtx;
-        var item = ctx.Playlist.Selected ?? throw new InvalidOperationException("No media item was resolved.");
+        var item = ctx.Playlist.Selected ?? throw new InvalidOperationException("미디어 항목을 확인하지 못했습니다.");
         if (item.Index != ItemIndex || item.Title != ItemTitle)
-            throw new InvalidOperationException("The resolved playlist item changed. Select the download streams again.");
+            throw new InvalidOperationException("확인한 재생목록 항목이 바뀌었습니다. 다운로드할 스트림을 다시 선택하세요.");
         if (Video != null && MainStreams.Length != 0)
         {
             var selected = Video.Resolve(item.ExternalVideoStreams);
@@ -21,7 +21,7 @@ internal sealed record FlyleafDownloadSelection(string ItemTitle, int ItemIndex,
                 Check(ctx.Open(selected, false).Error);
         }
         else if (MainStreams.Length != 0 && item.ExternalVideoStream != null)
-            throw new InvalidOperationException("The available video input changed. Select the download streams again.");
+            throw new InvalidOperationException("사용 가능한 영상 입력이 바뀌었습니다. 다운로드할 스트림을 다시 선택하세요.");
         if (Audio != null && AudioStreams.Length != 0)
         {
             var selected = Audio.Resolve(item.ExternalAudioStreams);
@@ -29,7 +29,7 @@ internal sealed record FlyleafDownloadSelection(string ItemTitle, int ItemIndex,
                 Check(ctx.Open(selected).Error);
         }
         else if (AudioStreams.Length != 0 && item.ExternalAudioStream != null)
-            throw new InvalidOperationException("The available audio input changed. Select the download streams again.");
+            throw new InvalidOperationException("사용 가능한 오디오 입력이 바뀌었습니다. 다운로드할 스트림을 다시 선택하세요.");
         // Validate both sets before changing either demuxer.
         var main = Resolve(ctx.VideoDemuxer, MainStreams);
         var audio = Resolve(ctx.AudioDemuxer, AudioStreams);
@@ -41,7 +41,7 @@ internal sealed record FlyleafDownloadSelection(string ItemTitle, int ItemIndex,
         var ctx = d.DecCtx;
         var main = ctx.VideoDemuxer.AudioStreams.Where(s => s.Enabled).Cast<StreamBase>().ToArray();
         var audio = ctx.AudioDemuxer.AudioStreams.Where(s => s.Enabled).Cast<StreamBase>().ToArray();
-        if (main.Length == 0 && audio.Length == 0) throw new InvalidOperationException("No audio stream is available.");
+        if (main.Length == 0 && audio.Length == 0) throw new InvalidOperationException("사용할 수 있는 오디오 스트림이 없습니다.");
         Configure(ctx.VideoDemuxer, main); Configure(ctx.AudioDemuxer, audio);
     }
 
@@ -49,16 +49,16 @@ internal sealed record FlyleafDownloadSelection(string ItemTitle, int ItemIndex,
     {
         var ctx = d.DecCtx;
         var video = ctx.VideoDemuxer.VideoStreams.Where(s => s.Enabled).Cast<StreamBase>().ToArray();
-        if (video.Length == 0) throw new InvalidOperationException("No video stream is available.");
+        if (video.Length == 0) throw new InvalidOperationException("사용할 수 있는 영상 스트림이 없습니다.");
         Configure(ctx.VideoDemuxer, video); Configure(ctx.AudioDemuxer, []);
     }
 
     static StreamBase[] Resolve(Demuxer demuxer, FlyleafStreamChoice[] choices)
     {
         if (choices.Length == 0) return [];
-        if (demuxer.Disposed) throw new InvalidOperationException("The selected stream input is no longer available.");
+        if (demuxer.Disposed) throw new InvalidOperationException("선택한 스트림 입력을 더 이상 사용할 수 없습니다.");
         return choices.Select(c => demuxer.AVStreamToStream.TryGetValue(c.Index, out var s) && c == FlyleafStreamChoice.From(s) ? s :
-            throw new InvalidOperationException($"Stream #{c.Index} changed. Select the download streams again.")).ToArray();
+            throw new InvalidOperationException($"스트림 #{c.Index}이(가) 바뀌었습니다. 다운로드할 스트림을 다시 선택하세요.")).ToArray();
     }
     static void Configure(Demuxer demuxer, StreamBase[] selected)
     {
@@ -83,7 +83,7 @@ internal sealed record FlyleafExternalChoice(int Index, string Signature)
     internal T Resolve<T>(IEnumerable<T> streams) where T : ExternalStream
     {
         var match = streams.FirstOrDefault(s => s.Index == Index && Describe(s) == Signature);
-        return match ?? throw new InvalidOperationException("The selected external input changed. Select the download streams again.");
+        return match ?? throw new InvalidOperationException("선택한 외부 입력이 바뀌었습니다. 다운로드할 스트림을 다시 선택하세요.");
     }
 }
 

@@ -22,10 +22,10 @@ public static class FlyleafUIConfigSerializer
     public static FlyleafUIConfig Deserialize(string json)
     {
         var document = JsonSerializer.Deserialize<Document>(json, options)
-            ?? throw new JsonException("UI configuration must be an object.");
+            ?? throw new JsonException("UI 설정은 객체여야 합니다.");
         if (document.SchemaVersion != CurrentVersion)
-            throw new JsonException($"Unsupported UI configuration version: {document.SchemaVersion}.");
-        return document.UIConfig ?? throw new JsonException("UIConfig is required.");
+            throw new JsonException($"지원하지 않는 UI 설정 버전입니다: {document.SchemaVersion}.");
+        return document.UIConfig ?? throw new JsonException("UIConfig 항목이 필요합니다.");
     }
 
     public sealed class Document

@@ -143,7 +143,7 @@ public partial class FlyleafME
                     view.rightDock.Content is FlyleafPanel { PinnedInFullscreen: false }) view.UpdateDockLayout();
                 view.Player?.Activity.RefreshFullActive();
                 view.FullScreenChanged?.Invoke(view, EventArgs.Empty);
-                view.ShowOSD(view.IsFullScreen ? "Full screen" : "Windowed");
+                view.ShowOSD(view.IsFullScreen ? "전체 화면" : "창 모드");
             }));
     public bool IsFullScreen { get => (bool)GetValue(IsFullScreenProperty); set => SetValue(IsFullScreenProperty, value); }
 
@@ -171,8 +171,8 @@ public partial class FlyleafME
         foreach (var splitter in new[] { leftSplitter, rightSplitter })
         {
             splitter.SetResourceReference(StyleProperty, "FlyleafME.DockSplitterStyle");
-            splitter.ToolTip = "Drag to resize panel";
-            System.Windows.Automation.AutomationProperties.SetName(splitter, ReferenceEquals(splitter, leftSplitter) ? "Resize left panel" : "Resize right panel");
+            splitter.ToolTip = "끌어서 패널 크기 조절";
+            System.Windows.Automation.AutomationProperties.SetName(splitter, ReferenceEquals(splitter, leftSplitter) ? "왼쪽 패널 크기 조절" : "오른쪽 패널 크기 조절");
         }
         leftSplitter.DragCompleted += (_, _) => ViewportLayoutChanged?.Invoke(this, EventArgs.Empty);
         rightSplitter.DragCompleted += (_, _) => ViewportLayoutChanged?.Invoke(this, EventArgs.Empty);

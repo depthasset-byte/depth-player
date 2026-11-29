@@ -18,10 +18,10 @@ public sealed class FlyleafSubtitlesPanel : StackPanel
         new PropertyMetadata(null, (d, _) => { if (((FlyleafSubtitlesPanel)d).IsLoaded) ((FlyleafSubtitlesPanel)d).Attach(); }));
     public FlyleafPanelContext? Context { get => (FlyleafPanelContext?)GetValue(ContextProperty); set => SetValue(ContextProperty, value); }
 
-    readonly CheckBox enabled = new() { Content = "Enable subtitles" };
-    readonly Button track = Button("Choose subtitle track  ▾");
-    readonly Button load = Button("Load subtitle file…");
-    readonly TextBlock details = Text("Open a video to load subtitles.", true);
+    readonly CheckBox enabled = new() { Content = "자막 사용" };
+    readonly Button track = Button("자막 트랙 선택  ▾");
+    readonly Button load = Button("자막 파일 열기…");
+    readonly TextBlock details = Text("자막을 불러오려면 먼저 영상을 여세요.", true);
     readonly TextBlock feedback = Text("", true);
     readonly Border synchronization;
     readonly Action refreshDelay;
@@ -35,14 +35,14 @@ public sealed class FlyleafSubtitlesPanel : StackPanel
         enabled.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle");
         load.Margin = new Thickness(0, 10, 0, 0);
         Children.Add(enabled);
-        Children.Add(Section("Track", track, details, load, feedback));
-        (synchronization, refreshDelay) = DelaySection("subtitle", () => player?.Subtitles.Delay ?? 0,
+        Children.Add(Section("트랙", track, details, load, feedback));
+        (synchronization, refreshDelay) = DelaySection("자막", () => player?.Subtitles.Delay ?? 0,
             ticks => { if (player != null) player.Subtitles.Delay = ticks; },
             () => player?.Subtitles.DelayRemove(), () => player?.Subtitles.DelayAdd());
         Children.Add(synchronization);
         var appearance = new FlyleafSubtitleAppearanceEditor();
         appearance.SetBinding(FlyleafSubtitleAppearanceEditor.OptionsProperty, new Binding("Context.UIConfig.Subtitles") { Source = this });
-        var appearanceSection = new Expander { Header = Text("Text appearance"), Content = appearance, Margin = new Thickness(0, 16, 0, 0) };
+        var appearanceSection = new Expander { Header = Text("글자 모양"), Content = appearance, Margin = new Thickness(0, 16, 0, 0) };
         appearanceSection.SetResourceReference(Control.ForegroundProperty, "FlyleafME.TextBrush"); Children.Add(appearanceSection);
         track.Click += (_, _) => ShowTracks();
         load.Click += (_, _) => LoadFile();
@@ -139,10 +139,10 @@ public sealed class FlyleafSubtitlesPanel : StackPanel
         synchronization.IsEnabled = available && player!.Subtitles.IsOpened;
         var external = available ? player!.Playlist.Selected?.ExternalSubtitlesStream : null;
         track.Content = available && player!.Subtitles.IsOpened
-            ? external?.Title is { Length: > 0 } title ? title + "  ▾" : $"Track {player.Subtitles.StreamIndex + 1} · {player.Subtitles.Codec}  ▾"
-            : "Choose subtitle track  ▾";
-        details.Text = available && player!.Subtitles.IsOpened ? $"{player.Subtitles.Codec} · {(external == null ? "Embedded subtitles" : "External subtitles")}" :
-            load.IsEnabled ? "Choose an available track or load a subtitle file." : "Open a video to load subtitles.";
+            ? external?.Title is { Length: > 0 } title ? title + "  ▾" : $"트랙 {player.Subtitles.StreamIndex + 1} · {player.Subtitles.Codec}  ▾"
+            : "자막 트랙 선택  ▾";
+        details.Text = available && player!.Subtitles.IsOpened ? $"{player.Subtitles.Codec} · {(external == null ? "내장 자막" : "외부 자막")}" :
+            load.IsEnabled ? "사용할 트랙을 고르거나 자막 파일을 여세요." : "자막을 불러오려면 먼저 영상을 여세요.";
         refreshDelay();
     }
 
@@ -156,17 +156,17 @@ public sealed class FlyleafSubtitlesPanel : StackPanel
         IDisposable? hold = null;
         menu.Opened += (_, _) => hold = FlyleafPopupActivity.Hold(target);
         menu.Closed += (_, _) => { hold?.Dispose(); hold = null; };
-        FlyleafTrackMenus.AddSubtitleTracks(menu, target, () => ReferenceEquals(player, target), () => feedback.Text = "Opening subtitles…");
+        FlyleafTrackMenus.AddSubtitleTracks(menu, target, () => ReferenceEquals(player, target), () => feedback.Text = "자막 여는 중…");
         if (menu.Items.Count > 0) menu.IsOpen = true;
     }
     void LoadFile()
     {
         if (player is not { IsDisposed: false } target || !target.Video.IsOpened) return;
-        var dialog = new OpenFileDialog { Title = "Load subtitles", Filter = "Subtitle files|*.srt;*.ass;*.ssa;*.vtt;*.sub;*.idx;*.sup;*.ttml|All files|*.*" };
+        var dialog = new OpenFileDialog { Title = "자막 열기", Filter = "자막 파일|*.srt;*.ass;*.ssa;*.vtt;*.sub;*.idx;*.sup;*.ttml|모든 파일|*.*" };
         using var hold = FlyleafPopupActivity.Hold(target);
         if (dialog.ShowDialog(Window.GetWindow(this)) != true || target.IsDisposed || !ReferenceEquals(player, target) || !target.Video.IsOpened) return;
         // Force subtitle dispatch even for extensions not recognized by the normal OpenAsync path.
-        feedback.Text = "Opening subtitles…";
+        feedback.Text = "자막 여는 중…";
         target.OpenAsync(dialog.FileName, forceSubtitles: true);
     }
 }

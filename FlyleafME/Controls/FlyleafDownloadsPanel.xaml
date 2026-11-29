@@ -43,14 +43,14 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <WrapPanel Margin="0,0,0,4">
-            <Button x:Name="AddButton" Content="&#xE710;" ToolTip="Add download…" Click="Add_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="StartAllButton" Content="&#xE768;" ToolTip="Start all" Click="StartAll_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="PauseAllButton" Content="&#xE769;" ToolTip="Pause all" Click="PauseAll_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="StopAllButton" Content="&#xE71A;" ToolTip="Stop all" Click="StopAll_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="ClearButton" Content="&#xE894;" ToolTip="Clear finished" Click="Clear_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="AddButton" Content="&#xE710;" ToolTip="다운로드 추가…" Click="Add_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="StartAllButton" Content="&#xE768;" ToolTip="모두 시작" Click="StartAll_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="PauseAllButton" Content="&#xE769;" ToolTip="모두 일시정지" Click="PauseAll_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="StopAllButton" Content="&#xE71A;" ToolTip="모두 정지" Click="StopAll_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="ClearButton" Content="&#xE894;" ToolTip="완료된 항목 비우기" Click="Clear_Click" Style="{StaticResource DownloadButton}"/>
         </WrapPanel>
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,8">
-            <TextBlock Text="Concurrent downloads" VerticalAlignment="Center" Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}" Margin="0,0,8,0"/>
+            <TextBlock Text="동시 다운로드" VerticalAlignment="Center" Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}" Margin="0,0,8,0"/>
             <ComboBox x:Name="ConcurrencyBox" Width="62" SelectionChanged="Concurrency_Changed" Style="{DynamicResource FlyleafME.ComboBoxStyle}"/>
         </StackPanel>
         <ListBox x:Name="DownloadList" Grid.Row="2" ItemsSource="{Binding Jobs}" SelectionChanged="Selection_Changed"
@@ -69,13 +69,13 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-        <WrapPanel Grid.Row="3" Margin="0,8,0,0" ToolTip="Selected download">
-            <Button x:Name="StartButton" Content="&#xE768;" ToolTip="Start / Resume" Click="Start_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="PauseButton" Content="&#xE769;" ToolTip="Pause" Click="Pause_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="StopButton" Content="&#xE71A;" ToolTip="Stop" Click="Stop_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="OpenButton" Content="&#xE8A7;" ToolTip="Play file" Click="Open_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="FolderButton" Content="&#xE838;" ToolTip="Open folder" Click="Folder_Click" Style="{StaticResource DownloadButton}"/>
-            <Button x:Name="RemoveButton" Content="&#xE74D;" ToolTip="Remove" Click="Remove_Click" Style="{StaticResource DownloadButton}"/>
+        <WrapPanel Grid.Row="3" Margin="0,8,0,0" ToolTip="선택한 다운로드">
+            <Button x:Name="StartButton" Content="&#xE768;" ToolTip="시작 / 재개" Click="Start_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="PauseButton" Content="&#xE769;" ToolTip="일시정지" Click="Pause_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="StopButton" Content="&#xE71A;" ToolTip="정지" Click="Stop_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="OpenButton" Content="&#xE8A7;" ToolTip="파일 재생" Click="Open_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="FolderButton" Content="&#xE838;" ToolTip="폴더 열기" Click="Folder_Click" Style="{StaticResource DownloadButton}"/>
+            <Button x:Name="RemoveButton" Content="&#xE74D;" ToolTip="제거" Click="Remove_Click" Style="{StaticResource DownloadButton}"/>
         </WrapPanel>
         <TextBlock Grid.Row="4" Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}" FontSize="11" Margin="0,4,0,0"/>
     </Grid>

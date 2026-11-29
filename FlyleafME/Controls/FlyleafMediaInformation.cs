@@ -24,25 +24,25 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
     int viewers;
     bool disposed, buffering, showDebugOverlay, enabledViewerStatistics;
     string operationError = "";
-    string captureDetails = "No snapshot saved.";
+    string captureDetails = "저장된 스크린샷 없음";
     public string CaptureDetails => captureDetails;
-    string recordingDetails = "No recording saved.";
+    string recordingDetails = "저장된 녹화 없음";
     public string RecordingDetails => recordingDetails;
     internal void ReportCapture(string filename) => Set(ref captureDetails, filename, propertyName: nameof(CaptureDetails));
-    internal DetailSection SourceSection { get; } = new("No media open.");
-    internal DetailSection PlaybackSection { get; } = new("No player.");
-    internal DetailSection VideoSection { get; } = new("No video stream.");
-    internal DetailSection AudioSection { get; } = new("No audio stream.");
-    internal DetailSection AudioOutputSection { get; } = new("No audio output.");
-    internal DetailSection SubtitleSection { get; } = new("No subtitle stream.");
-    internal DetailSection SubtitleRenderingSection { get; } = new("No subtitle renderer.");
-    internal DetailSection DataSection { get; } = new("No data stream.");
-    internal DetailSection ProcessingSection { get; } = new("No renderer.");
-    internal DetailSection StatisticsSection { get; } = new("Statistics collection is off.");
-    internal DetailSection PlaybackStatisticsSection { get; } = new("No playback statistics.");
-    internal DetailSection VideoStatisticsSection { get; } = new("No video stream.");
-    internal DetailSection AudioStatisticsSection { get; } = new("No audio stream.");
-    string errorDetails = "No reported error.";
+    internal DetailSection SourceSection { get; } = new("열린 미디어 없음");
+    internal DetailSection PlaybackSection { get; } = new("플레이어 없음");
+    internal DetailSection VideoSection { get; } = new("영상 스트림 없음");
+    internal DetailSection AudioSection { get; } = new("오디오 스트림 없음");
+    internal DetailSection AudioOutputSection { get; } = new("오디오 출력 없음");
+    internal DetailSection SubtitleSection { get; } = new("자막 스트림 없음");
+    internal DetailSection SubtitleRenderingSection { get; } = new("자막 렌더러 없음");
+    internal DetailSection DataSection { get; } = new("데이터 스트림 없음");
+    internal DetailSection ProcessingSection { get; } = new("렌더러 없음");
+    internal DetailSection StatisticsSection { get; } = new("통계 수집이 꺼져 있습니다.");
+    internal DetailSection PlaybackStatisticsSection { get; } = new("재생 통계 없음");
+    internal DetailSection VideoStatisticsSection { get; } = new("영상 스트림 없음");
+    internal DetailSection AudioStatisticsSection { get; } = new("오디오 스트림 없음");
+    string errorDetails = "보고된 오류 없음";
 
     [Flags]
     enum Sections
@@ -134,10 +134,10 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
     }
     public string Summary => string.Join("\n\n", new[]
     {
-        "Source\n" + SourceDetails, "Playback\n" + PlaybackDetails, "Video\n" + VideoDetails,
-        "Audio\n" + AudioDetails, "Audio output\n" + AudioOutputDetails, "Subtitles\n" + SubtitleDetails, "Data\n" + DataDetails,
-        "Processing\n" + ProcessingDetails, "Statistics\n" + StatisticsDetails, "Errors\n" + ErrorDetails, "Latest snapshot\n" + CaptureDetails,
-        "Latest recording\n" + RecordingDetails
+        "소스\n" + SourceDetails, "재생\n" + PlaybackDetails, "영상\n" + VideoDetails,
+        "오디오\n" + AudioDetails, "오디오 출력\n" + AudioOutputDetails, "자막\n" + SubtitleDetails, "데이터\n" + DataDetails,
+        "처리\n" + ProcessingDetails, "통계\n" + StatisticsDetails, "오류\n" + ErrorDetails, "최근 스크린샷\n" + CaptureDetails,
+        "최근 녹화\n" + RecordingDetails
     });
 
     internal FlyleafMediaInformation() { }
@@ -465,8 +465,18 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
     static string Value(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     internal static string Time(long ticks) => TimeSpan.FromTicks(Math.Max(0, ticks))
         .ToString(ticks >= TimeSpan.TicksPerDay ? @"d\.hh\:mm\:ss\.fff" : @"hh\:mm\:ss\.fff");
-    static string StreamStatus(bool enabled) => enabled ? "No stream open." : "Disabled";
-    static string OnOff(bool value) => value ? "On" : "Off";
+    static string StreamStatus(bool enabled) => enabled ? "열린 스트림 없음" : "사용 안 함";
+    static string StatusText(FlyleafLib.MediaPlayer.Status status) => status switch
+    {
+        FlyleafLib.MediaPlayer.Status.Opening => "여는 중",
+        FlyleafLib.MediaPlayer.Status.Failed => "실패",
+        FlyleafLib.MediaPlayer.Status.Stopped => "정지",
+        FlyleafLib.MediaPlayer.Status.Paused => "일시정지",
+        FlyleafLib.MediaPlayer.Status.Playing => "재생 중",
+        FlyleafLib.MediaPlayer.Status.Ended => "재생 끝",
+        _ => status.ToString()
+    };
+    static string OnOff(bool value) => value ? "켬" : "끔";
     static string Delay(long ticks) => $"{ticks / (double)TimeSpan.TicksPerMillisecond:0.###} ms";
     static string AudioFormat(AudioVoiceFormat? format)
     {
@@ -478,7 +488,7 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
     }
     static string DisplaySource(string? value)
     {
-        if (string.IsNullOrWhiteSpace(value)) return "Stream input";
+        if (string.IsNullOrWhiteSpace(value)) return "스트림 입력";
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.IsFile) return uri?.IsFile == true ? uri.LocalPath : value;
         // Source information is also copied into diagnostics: omit URL credentials and session query data.
         return uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.SafeUnescaped);
@@ -504,28 +514,28 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
             PlaybackStatisticsSection.Update([]);
             VideoStatisticsSection.Update([]);
             AudioStatisticsSection.Update([]);
-            Set(ref recordingDetails, "No recording saved.", propertyName: nameof(RecordingDetails));
-            Set(ref errorDetails, "No reported error.", propertyName: nameof(ErrorDetails));
+            Set(ref recordingDetails, "저장된 녹화 없음", propertyName: nameof(RecordingDetails));
+            Set(ref errorDetails, "보고된 오류 없음", propertyName: nameof(ErrorDetails));
             return;
         }
 
         if ((sections & Sections.Source) != 0)
         {
             var title = p.Playlist.Selected?.Title ?? p.Playlist.Title;
-            var source = p.Playlist.Url == null && p.Playlist.IOStream == null ? "No input" : DisplaySource(p.Playlist.Url);
+            var source = p.Playlist.Url == null && p.Playlist.IOStream == null ? "입력 없음" : DisplaySource(p.Playlist.Url);
             UpdateDetails(SourceSection, nameof(SourceDetails),
-                new("Title", Value(title)), new("Location", source),
-                new("Container", Value(p.MainDemuxer?.LongName)), new("Opener", Value(p.decoder.OpenedPlugin?.Name)),
-                new("Player", $"{p.PlayerId} · {p.Usage}"));
+                new("제목", Value(title)), new("위치", source),
+                new("컨테이너", Value(p.MainDemuxer?.LongName)), new("열기 플러그인", Value(p.decoder.OpenedPlugin?.Name)),
+                new("플레이어", $"{p.PlayerId} · {p.Usage}"));
         }
         if ((sections & Sections.Playback) != 0)
             UpdateDetails(PlaybackSection, nameof(PlaybackDetails),
-                new("Status", $"{p.Status}{(buffering ? " · Buffering" : "")}"),
-                new("Position", FormatPosition(p)),
-                new("Buffered duration", p.CanPlay ? Time(p.BufferedDuration) : "—"),
-                new("Speed", $"{p.Speed:0.###}×"), new("Repeat", OnOff(p.LoopPlayback)),
-                new("Reverse", OnOff(p.ReversePlayback)), new("Recording", OnOff(p.IsRecording)));
-        else if ((sections & Sections.Position) != 0 && PlaybackSection.UpdateValue("Position", FormatPosition(p)))
+                new("상태", $"{StatusText(p.Status)}{(buffering ? " · 버퍼링" : "")}"),
+                new("재생 위치", FormatPosition(p)),
+                new("버퍼 길이", p.CanPlay ? Time(p.BufferedDuration) : "—"),
+                new("재생 속도", $"{p.Speed:0.###}×"), new("반복", OnOff(p.LoopPlayback)),
+                new("역재생", OnOff(p.ReversePlayback)), new("녹화", OnOff(p.IsRecording)));
+        else if ((sections & Sections.Position) != 0 && PlaybackSection.UpdateValue("재생 위치", FormatPosition(p)))
             Raise(nameof(PlaybackDetails));
 
         if ((sections & Sections.Video) != 0) RefreshVideo(p);
@@ -533,22 +543,22 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
         if ((sections & Sections.Subtitles) != 0) RefreshSubtitles(p);
         if ((sections & Sections.Data) != 0)
             UpdateDetails(DataSection, nameof(DataDetails),
-                new("Status", p.Data.IsOpened ? "Open" : StreamStatus(p.Data.Enabled)),
-                new("Available streams", p.Data.Streams.Count.ToString()),
-                new("Codec", Value(p.decoder.DataStream?.Codec)));
+                new("상태", p.Data.IsOpened ? "열림" : StreamStatus(p.Data.Enabled)),
+                new("사용 가능한 스트림", p.Data.Streams.Count.ToString()),
+                new("코덱", Value(p.decoder.DataStream?.Codec)));
         if ((sections & Sections.Processing) != 0) RefreshProcessing(p);
 
         if ((sections & Sections.Statistics) != 0) RefreshStatistics(p);
 
         if ((sections & Sections.Diagnostics) != 0)
         {
-            Set(ref recordingDetails, p.LastRecordingFilename ?? "No recording saved.", propertyName: nameof(RecordingDetails));
+            Set(ref recordingDetails, p.LastRecordingFilename ?? "저장된 녹화 없음", propertyName: nameof(RecordingDetails));
             var reportedError = string.IsNullOrWhiteSpace(operationError) ? p.LastError : operationError;
-            Set(ref errorDetails, string.IsNullOrWhiteSpace(reportedError) ? "No reported error." : reportedError, propertyName: nameof(ErrorDetails));
+            Set(ref errorDetails, string.IsNullOrWhiteSpace(reportedError) ? "보고된 오류 없음" : reportedError, propertyName: nameof(ErrorDetails));
         }
     }
 
-    string FormatPosition(Player p) => $"{Time(position)} / {Time(p.Duration)}{(p.CanPlay && p.IsLive ? " · Live" : "")}";
+    string FormatPosition(Player p) => $"{Time(position)} / {Time(p.Duration)}{(p.CanPlay && p.IsLive ? " · 라이브" : "")}";
 
     void RefreshSubtitles(Player p)
     {
@@ -561,8 +571,8 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
 
         var subtitles = p.SubtitlesDecoder.SubtitlesStream;
         UpdateDetails(SubtitleSection, nameof(SubtitleDetails),
-            new("Codec", Value(p.Subtitles.Codec)), new("Track", $"#{p.Subtitles.StreamIndex} · {Value(subtitles?.Language?.ToString())}"),
-            new("Source", p.SubtitlesDecoder.OnVideoDemuxer ? "Embedded" : "External"), new("Delay", Delay(p.Subtitles.Delay)));
+            new("코덱", Value(p.Subtitles.Codec)), new("트랙", $"#{p.Subtitles.StreamIndex} · {Value(subtitles?.Language?.ToString())}"),
+            new("소스", p.SubtitlesDecoder.OnVideoDemuxer ? "내장" : "외부"), new("싱크", Delay(p.Subtitles.Delay)));
 
         var active = p.Subtitles.SubsRenderer;
         if (active == null)
@@ -571,15 +581,15 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
             return;
         }
 
-        List<DetailRow> rows = [new("Renderer", active.Name)];
-        if (active.PluginVersion != null) rows.Add(new("Plugin version", active.PluginVersion.ToString()));
-        if (!string.IsNullOrEmpty(active.FallbackReason)) rows.Add(new("Fallback reason", active.FallbackReason));
+        List<DetailRow> rows = [new("렌더러", active.Name)];
+        if (active.PluginVersion != null) rows.Add(new("플러그인 버전", active.PluginVersion.ToString()));
+        if (!string.IsNullOrEmpty(active.FallbackReason)) rows.Add(new("대체 사유", active.FallbackReason));
         if (active.Mode == SubtitlesRenderMode.Text)
-            rows.Add(new("Output", "Text overlay"));
+            rows.Add(new("출력", "텍스트 오버레이"));
         else if (p.Renderer is { SwapChainOutput: { } output } render)
         {
-            rows.Add(new("Output", output.HDR ? "HDR · scRGB" : "SDR"));
-            if (render.SubtitleWhiteNits is float whiteNits) rows.Add(new("Subtitle white", $"{whiteNits:0.##} nits"));
+            rows.Add(new("출력", output.HDR ? "HDR · scRGB" : "SDR"));
+            if (render.SubtitleWhiteNits is float whiteNits) rows.Add(new("자막 흰색 밝기", $"{whiteNits:0.##} nits"));
         }
         SubtitleRenderingSection.Update(rows.ToArray());
     }
@@ -597,17 +607,17 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
         };
         UpdateDetails(VideoSection, nameof(VideoDetails), video != null ?
         [
-            new("Track", $"#{video.StreamIndex}"), new("Codec", Value(video.Codec)),
-            new("Resolution", $"{video.Width} × {video.Height}"),
-            new("Aspect ratio", video.GetDAR().ToString()),
-            new("Frame rate", $"{p.Video.FPS:0.###} fps"),
-            new("Total frames", p.Video.FramesTotal > 0 ? $"{p.Video.FramesTotal:N0}" : "—"),
-            new("Pixel format", Value(p.Video.PixelFormat)),
-            new("Bit depth", video.PixelComp0Depth > 0 ? $"{video.PixelComp0Depth} bits" : "—"),
-            new("Color space", video.ColorSpace == ColorSpace.None ? "—" : video.ColorSpace.ToString()),
-            new("Transfer", transfer),
-            new("Range", video.ColorRange == ColorRange.None ? "—" : video.ColorRange.ToString()),
-            new("HDR format", video.DoviRpuPresent ? Value(p.Renderer?.DynamicRange) :
+            new("트랙", $"#{video.StreamIndex}"), new("코덱", Value(video.Codec)),
+            new("해상도", $"{video.Width} × {video.Height}"),
+            new("화면 비율", video.GetDAR().ToString()),
+            new("프레임 레이트", $"{p.Video.FPS:0.###} fps"),
+            new("전체 프레임", p.Video.FramesTotal > 0 ? $"{p.Video.FramesTotal:N0}" : "—"),
+            new("픽셀 형식", Value(p.Video.PixelFormat)),
+            new("비트 심도", video.PixelComp0Depth > 0 ? $"{video.PixelComp0Depth}비트" : "—"),
+            new("색 공간", video.ColorSpace == ColorSpace.None ? "—" : video.ColorSpace.ToString()),
+            new("전달 특성", transfer),
+            new("범위", video.ColorRange == ColorRange.None ? "—" : video.ColorRange.ToString()),
+            new("HDR 형식", video.DoviRpuPresent ? Value(p.Renderer?.DynamicRange) :
                 video.HDRFormat == HDRFormat.None ? "SDR" : video.HDRFormat.ToString())
         ] : [new("", StreamStatus(p.Video.Enabled))]);
     }
@@ -617,20 +627,20 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
         var audio = p.Audio.Stream;
         UpdateDetails(AudioSection, nameof(AudioDetails), p.Audio.IsOpened ?
         [
-            new("Track", $"#{p.Audio.StreamIndex} · {Value(audio?.Language?.ToString())}"),
-            new("Source", p.AudioDecoder.OnVideoDemuxer ? "Embedded" : "Separate audio input"),
-            new("Codec", Value(p.Audio.Codec)), new("Channels", $"{p.Audio.Channels} · {Value(p.Audio.ChannelLayout)}"),
-            new("Sample rate", $"{p.Audio.SampleRate:N0} Hz"), new("Bit depth", $"{p.Audio.Bits} bits"),
-            new("Sample format", Value(p.Audio.SampleFormat))
+            new("트랙", $"#{p.Audio.StreamIndex} · {Value(audio?.Language?.ToString())}"),
+            new("소스", p.AudioDecoder.OnVideoDemuxer ? "내장" : "별도 오디오 입력"),
+            new("코덱", Value(p.Audio.Codec)), new("채널", $"{p.Audio.Channels} · {Value(p.Audio.ChannelLayout)}"),
+            new("샘플링 레이트", $"{p.Audio.SampleRate:N0} Hz"), new("비트 심도", $"{p.Audio.Bits}비트"),
+            new("샘플 형식", Value(p.Audio.SampleFormat))
         ] : [new("", StreamStatus(p.Audio.Enabled))]);
 
         UpdateDetails(AudioOutputSection, nameof(AudioOutputDetails), p.Audio.IsOpened ?
         [
-            new("Device", Value(p.Audio.Device?.Name)),
-            new("XAudio2 source voice", AudioFormat(p.Audio.SourceVoiceFormat)),
-            new("XAudio2 mastering voice", AudioFormat(p.Audio.MasteringVoiceFormat)),
-            new("Volume", $"{p.Audio.Volume}%{(p.Audio.Mute ? " · Muted" : "")}"),
-            new("Delay", Delay(p.Audio.Delay))
+            new("장치", Value(p.Audio.Device?.Name)),
+            new("XAudio2 소스 보이스", AudioFormat(p.Audio.SourceVoiceFormat)),
+            new("XAudio2 마스터링 보이스", AudioFormat(p.Audio.MasteringVoiceFormat)),
+            new("볼륨", $"{p.Audio.Volume}%{(p.Audio.Mute ? " · 음소거" : "")}"),
+            new("싱크", Delay(p.Audio.Delay))
         ] : []);
     }
 
@@ -640,24 +650,24 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
         var output = renderer?.SwapChainOutput;
         UpdateDetails(ProcessingSection, nameof(ProcessingDetails), renderer == null || !p.Video.IsOpened ? [] :
         [
-            new("Decoder", p.Video.HWAcceleration ? $"Hardware · {Value(p.Video.Codec)}" : $"Software · {Value(p.Video.Codec)}"),
+            new("디코더", p.Video.HWAcceleration ? $"하드웨어 · {Value(p.Video.Codec)}" : $"소프트웨어 · {Value(p.Video.Codec)}"),
             new("GPU", Value(renderer.GPUAdapter?.Description)),
-            new("Preferred processor", renderer.PreferredVideoProcessor.ToString()),
-            new("Active processor", p.Video.IsOpened ? renderer.VideoProcessor.ToString() : "—"),
-            new("Dynamic range", p.Video.IsOpened ? $"{Value(renderer.DynamicRange)} → {Value(renderer.TargetDynamicRange)}" : "—"),
-            new("Video viewport", renderer.Viewport.Width > 0 && renderer.Viewport.Height > 0
+            new("선호 프로세서", renderer.PreferredVideoProcessor.ToString()),
+            new("사용 중인 프로세서", p.Video.IsOpened ? renderer.VideoProcessor.ToString() : "—"),
+            new("다이나믹 레인지", p.Video.IsOpened ? $"{Value(renderer.DynamicRange)} → {Value(renderer.TargetDynamicRange)}" : "—"),
+            new("영상 뷰포트", renderer.Viewport.Width > 0 && renderer.Viewport.Height > 0
                 ? $"{renderer.Viewport.Width:0} × {renderer.Viewport.Height:0}" : "—"),
-            new("Swap chain format", Value(output?.Format.ToString())),
-            new("Output color space", Value(output?.ColorSpace?.ToString())),
-            new("HDR output", output != null ? OnOff(output.HDR) : "—"),
-            new("Aspect ratio", renderer.AspectRatio.ToString()), new("Zoom", $"{renderer.Zoom:0.###}%"),
-            new("Pan X", $"{renderer.PanXOffset:0.###}"), new("Pan Y", $"{renderer.PanYOffset:0.###}"),
-            new("Rotation", $"{renderer.Rotation}°"), new("360°", OnOff(renderer.Pano360.Enabled)),
-            new("Deinterlace", p.Video.IsOpened ? ((DeInterlace)renderer.FieldType) switch
+            new("스왑 체인 형식", Value(output?.Format.ToString())),
+            new("출력 색 공간", Value(output?.ColorSpace?.ToString())),
+            new("HDR 출력", output != null ? OnOff(output.HDR) : "—"),
+            new("화면 비율", renderer.AspectRatio.ToString()), new("확대", $"{renderer.Zoom:0.###}%"),
+            new("이동 X", $"{renderer.PanXOffset:0.###}"), new("이동 Y", $"{renderer.PanYOffset:0.###}"),
+            new("회전", $"{renderer.Rotation}°"), new("360°", OnOff(renderer.Pano360.Enabled)),
+            new("디인터레이스", p.Video.IsOpened ? ((DeInterlace)renderer.FieldType) switch
             {
-                DeInterlace.TopField => "Top field first",
-                DeInterlace.BottomField => "Bottom field first",
-                _ => "Off"
+                DeInterlace.TopField => "상위 필드 우선",
+                DeInterlace.BottomField => "하위 필드 우선",
+                _ => "끔"
             } : "—")
         ]);
     }
@@ -665,36 +675,36 @@ public sealed class FlyleafMediaInformation : NotifyPropertyChanged, IDisposable
     void RefreshStatistics(Player p)
     {
         string? statsReason = null;
-        if (!p.Stats) statsReason = "Statistics collection is off.";
-        else if (!Engine.Config.UIRefresh) statsReason = "Engine UI refresh is off.";
+        if (!p.Stats) statsReason = "통계 수집이 꺼져 있습니다.";
+        else if (!Engine.Config.UIRefresh) statsReason = "엔진 UI 새로 고침이 꺼져 있습니다.";
         bool statsAvailable = statsReason == null;
         bool videoOpen = p.Video.Stream != null;
         bool audioOpen = p.Audio.Stream != null;
-        DetailRow[] playbackStatistics = statsReason == null ? [new("Total bitrate", $"{p.BitRate:0.##} kb/s")] : [new("", statsReason)];
+        DetailRow[] playbackStatistics = statsReason == null ? [new("전체 비트레이트", $"{p.BitRate:0.##} kb/s")] : [new("", statsReason)];
         DetailRow[] videoStatistics = videoOpen && statsAvailable ?
         [
-            new("Video bitrate", $"{p.Video.BitRate:0.##} kb/s"),
-            new("Presented rate", $"{p.Video.FPSCurrent:0.###} fps"),
-            new("Video displayed", $"{p.Video.FramesDisplayed:N0}"),
-            new("Video dropped", $"{p.Video.FramesDropped:N0}")
+            new("영상 비트레이트", $"{p.Video.BitRate:0.##} kb/s"),
+            new("표시 프레임 레이트", $"{p.Video.FPSCurrent:0.###} fps"),
+            new("표시된 영상 프레임", $"{p.Video.FramesDisplayed:N0}"),
+            new("누락된 영상 프레임", $"{p.Video.FramesDropped:N0}")
         ] : [];
         DetailRow[] audioStatistics = audioOpen && statsAvailable ?
         [
-            new("Audio bitrate", $"{p.Audio.BitRate:0.##} kb/s"),
-            new("Audio submitted", $"{p.Audio.FramesDisplayed:N0}"),
-            new("Audio dropped", $"{p.Audio.FramesDropped:N0}")
+            new("오디오 비트레이트", $"{p.Audio.BitRate:0.##} kb/s"),
+            new("전달된 오디오 프레임", $"{p.Audio.FramesDisplayed:N0}"),
+            new("누락된 오디오 프레임", $"{p.Audio.FramesDropped:N0}")
         ] : [];
         DetailRow[] unavailableStatistics = statsReason == null ? [] : [new("", statsReason)];
         UpdateDetails(StatisticsSection, nameof(StatisticsDetails), [..playbackStatistics, ..videoStatistics, ..audioStatistics]);
         PlaybackStatisticsSection.Update(playbackStatistics);
         VideoStatisticsSection.Update(videoOpen ?
         [
-            new("Buffered duration", Time(p.Video.BufferedDuration)),
+            new("버퍼 길이", Time(p.Video.BufferedDuration)),
             .. videoStatistics, .. unavailableStatistics
         ] : []);
         AudioStatisticsSection.Update(audioOpen ?
         [
-            new("Buffered duration", Time(p.Audio.BufferedDuration)),
+            new("버퍼 길이", Time(p.Audio.BufferedDuration)),
             .. audioStatistics, .. unavailableStatistics
         ] : []);
     }

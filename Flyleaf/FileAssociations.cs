@@ -21,11 +21,11 @@ internal static class FileAssociations
 
     internal static readonly (string Label, string[] Extensions)[] Groups =
     [
-        ("Video", Extensions(MediaExtensions.Video.Except(MediaExtensions.Audio, StringComparer.OrdinalIgnoreCase))),
-        ("Audio", Extensions(MediaExtensions.Audio)),
-        ("Images & animations", Extensions(MediaExtensions.Images)),
-        ("Playlists", FlyleafPlaylistSerializer.SupportedExtensions.ToArray()),
-        ("Subtitles", Extensions(MediaExtensions.Subtitles))
+        ("영상", Extensions(MediaExtensions.Video.Except(MediaExtensions.Audio, StringComparer.OrdinalIgnoreCase))),
+        ("오디오", Extensions(MediaExtensions.Audio)),
+        ("이미지 및 애니메이션", Extensions(MediaExtensions.Images)),
+        ("재생목록", FlyleafPlaylistSerializer.SupportedExtensions.ToArray()),
+        ("자막", Extensions(MediaExtensions.Subtitles))
     ];
 
     static string[] Extensions(IEnumerable<string> values) => values.Distinct(StringComparer.OrdinalIgnoreCase)
@@ -74,7 +74,7 @@ internal static class FileAssociations
     internal static void Apply(IEnumerable<string> selected)
     {
         if (Environment.ProcessPath is not { } executable || Path.GetFileName(executable).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Start SuPlayer.exe to manage file associations.");
+            throw new InvalidOperationException("파일 연결을 관리하려면 SuPlayer.exe로 실행하세요.");
         ApplyRegistration(Registry.CurrentUser, executable, selected);
         SHChangeNotify(0x08000000, 0, 0, 0); // SHCNE_ASSOCCHANGED, SHCNF_IDLIST
     }
@@ -85,7 +85,7 @@ internal static class FileAssociations
         foreach (string input in selected)
         {
             if (!TryNormalizeExtension(input, out var extension))
-                throw new ArgumentException("Enter a single file extension.", nameof(selected));
+                throw new ArgumentException("파일 확장자를 하나만 입력하세요.", nameof(selected));
             enabled.Add(extension);
         }
         string icon = $"\"{executable}\",0";
@@ -93,7 +93,7 @@ internal static class FileAssociations
         if (currentHandler != null)
         {
             // Retain the handler after deselection so existing Windows defaults can still open it.
-            currentHandler.SetValue("", "Su플레이어 media file");
+            currentHandler.SetValue("", "Su플레이어 미디어 파일");
             using var defaultIcon = currentHandler.CreateSubKey("DefaultIcon");
             defaultIcon.SetValue("", icon);
             using var open = currentHandler.CreateSubKey(@"shell\open");
@@ -104,7 +104,7 @@ internal static class FileAssociations
 
         using var capabilities = user.CreateSubKey(CapabilitiesKey);
         capabilities.SetValue("ApplicationName", ApplicationName);
-        capabilities.SetValue("ApplicationDescription", "Play media and open playlists in Su플레이어.");
+        capabilities.SetValue("ApplicationDescription", "Su플레이어에서 미디어를 재생하고 재생목록을 엽니다.");
         capabilities.SetValue("ApplicationIcon", icon);
         using var fileTypes = capabilities.CreateSubKey("FileAssociations");
         var extensions = enabled.Concat(fileTypes.GetValueNames().Where(extension =>

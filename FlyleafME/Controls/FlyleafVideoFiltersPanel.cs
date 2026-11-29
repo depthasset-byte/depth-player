@@ -17,9 +17,9 @@ public sealed class FlyleafVideoFiltersPanel : StackPanel
         new PropertyMetadata(null, (d, _) => { var panel = (FlyleafVideoFiltersPanel)d; if (panel.IsLoaded) panel.Attach(); }));
     public FlyleafPanelContext? Context { get => (FlyleafPanelContext?)GetValue(ContextProperty); set => SetValue(ContextProperty, value); }
     readonly ComboBox processor = new() { Margin = new Thickness(0, 6, 0, 10), DisplayMemberPath = "Name", SelectedValuePath = "Value" };
-    readonly CheckBox synchronize = new() { Content = "Sync filters across processors", Margin = new Thickness(0, 6, 0, 10), ToolTip = "Map common saved filters when switching processors; picture output can differ." };
+    readonly CheckBox synchronize = new() { Content = "프로세서 간 필터 동기화", Margin = new Thickness(0, 6, 0, 10), ToolTip = "프로세서를 바꿀 때 공통으로 저장된 필터 값을 옮깁니다. 화질 결과는 다를 수 있습니다." };
     readonly TextBlock active = new() { TextWrapping = TextWrapping.Wrap };
-    readonly TextBlock processorHeading = Label("Processor preference");
+    readonly TextBlock processorHeading = Label("선호 영상 프로세서");
     /// <summary>Hide the standalone selector when embedded in a larger Video panel.</summary>
     public bool ShowProcessorSelection
     {
@@ -28,7 +28,7 @@ public sealed class FlyleafVideoFiltersPanel : StackPanel
     }
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
     readonly StackPanel filters = new();
-    readonly Button reset = FlyleafPanelUI.ResetButton("Reset picture filters to defaults");
+    readonly Button reset = FlyleafPanelUI.ResetButton("화질 필터 기본값 복원");
     FlyleafPanelContext? observedContext;
     Player? player;
     Renderer? renderer;
@@ -43,11 +43,11 @@ public sealed class FlyleafVideoFiltersPanel : StackPanel
         Children.Add(processorHeading);
         processor.ItemsSource = new[]
         {
-            new ProcessorChoice("Auto", VideoProcessors.Auto), new ProcessorChoice("FlyleafVP", VideoProcessors.Flyleaf),
-            new ProcessorChoice("D3D11VP", VideoProcessors.D3D11), new ProcessorChoice("Software fallback", VideoProcessors.SwsScale)
+            new ProcessorChoice("자동", VideoProcessors.Auto), new ProcessorChoice("FlyleafVP", VideoProcessors.Flyleaf),
+            new ProcessorChoice("D3D11VP", VideoProcessors.D3D11), new ProcessorChoice("소프트웨어 (대체)", VideoProcessors.SwsScale)
         };
         Children.Add(processor); Children.Add(active);
-        Children.Add(FlyleafPanelUI.SectionHeading("Picture filters", reset, topMargin: 4));
+        Children.Add(FlyleafPanelUI.SectionHeading("화질 필터", reset, topMargin: 4));
         Children.Add(synchronize); Children.Add(status); Children.Add(filters);
         foreach (var text in new[] { active, status }) text.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.SecondaryTextBrush");
         synchronize.SetResourceReference(CheckBox.ForegroundProperty, "FlyleafME.TextBrush");
@@ -175,34 +175,34 @@ public sealed class FlyleafVideoFiltersPanel : StackPanel
         if (player?.Video.IsOpened != true || renderer == null)
         {
             filters.Children.Clear();
-            active.Text = "Active processor: no video";
-            status.Text = "Open a video to adjust its initialized filters.";
+            active.Text = "사용 중인 프로세서: 영상 없음";
+            status.Text = "필터를 조정하려면 영상을 여세요.";
             return;
         }
         var snapshot = renderer.GetVideoFilters();
-        active.Text = "Active processor: " + (snapshot.Processor switch
+        active.Text = "사용 중인 프로세서: " + (snapshot.Processor switch
         {
             VideoProcessors.D3D11 => "D3D11VP", VideoProcessors.Flyleaf => "FlyleafVP",
-            VideoProcessors.SwsScale => "Software fallback", _ => "initializing…"
+            VideoProcessors.SwsScale => "소프트웨어 (대체)", _ => "초기화 중…"
         });
         if (snapshot.Processor == VideoProcessors.Auto)
         {
             filters.Children.Clear();
-            status.Text = "Waiting for the video processor to initialize.";
+            status.Text = "영상 프로세서 초기화를 기다리는 중입니다.";
             return;
         }
         if (snapshot.Processor == VideoProcessors.D3D11)
         {
-            status.Text = "Device-supported native filter levels.";
+            status.Text = "장치가 지원하는 기본 필터 단계입니다.";
             UpdateEditors(snapshot.D3D11Filters.OrderBy(filter => filter.Filter).Cast<object>().ToArray());
         }
         else
         {
-            status.Text = "Native filter levels · ranges are in the tooltips.";
+            status.Text = "기본 필터 단계 · 범위는 도구 설명에 표시됩니다.";
             UpdateEditors(snapshot.FlyleafFilters.OrderBy(filter => filter.Filter).Cast<object>().ToArray());
         }
         reset.IsEnabled = filters.Children.Count > 0;
-        if (filters.Children.Count == 0) status.Text = "No supported filters are available for this video processor.";
+        if (filters.Children.Count == 0) status.Text = "이 영상 프로세서에서 지원하는 필터가 없습니다.";
     }
 
     void UpdateEditors(object[] currentFilters)

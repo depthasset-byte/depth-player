@@ -49,38 +49,38 @@ public sealed class FlyleafInformationPanel : StackPanel
         if (source == null) return;
         UpdateLease();
         feedback.Visibility = Visibility.Collapsed;
-        var overlay = new CheckBox { Content = "Show debug overlay" };
+        var overlay = new CheckBox { Content = "디버그 오버레이 표시" };
         overlay.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle");
         overlay.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(FlyleafMediaInformation.ShowDebugOverlay))
         {
             Source = source, Mode = BindingMode.TwoWay
         });
         content.Children.Add(overlay);
-        var copy = Button("Copy information");
+        var copy = Button("정보 복사");
         copy.Click += (_, _) =>
         {
             if (source == null) return;
             source.Refresh();
-            try { Clipboard.SetText(source.Summary); feedback.Text = "Information copied."; }
+            try { Clipboard.SetText(source.Summary); feedback.Text = "정보를 복사했습니다."; }
             catch (Exception ex) { feedback.Text = ex.Message; }
             feedback.Visibility = Visibility.Visible;
         };
         copy.HorizontalAlignment = HorizontalAlignment.Left;
         copy.Margin = new Thickness(0, 12, 0, 0);
-        content.Children.Add(CollapsibleSection("Source", Details(source.SourceSection), expanded: true));
-        content.Children.Add(CollapsibleSection("Playback", Details(source.PlaybackSection), expanded: true));
-        content.Children.Add(CollapsibleSection("Processing", Details(source.ProcessingSection), expanded: true));
-        content.Children.Add(CollapsibleSection("Video", Details(source.VideoSection), expanded: true));
-        content.Children.Add(CollapsibleSection("Audio", Details(source.AudioSection), expanded: true));
-        content.Children.Add(CollapsibleSection("Audio output", Details(source.AudioOutputSection), expanded: true));
-        content.Children.Add(CollapsibleSection("Subtitles", Details(source.SubtitleSection), expanded: true));
-        content.Children.Add(CollapsibleSection("Data", Details(source.DataSection), expanded: true));
-        content.Children.Add(CollapsibleSection("Statistics", Details(source.StatisticsSection), expanded: true));
+        content.Children.Add(CollapsibleSection("소스", Details(source.SourceSection), expanded: true));
+        content.Children.Add(CollapsibleSection("재생", Details(source.PlaybackSection), expanded: true));
+        content.Children.Add(CollapsibleSection("처리", Details(source.ProcessingSection), expanded: true));
+        content.Children.Add(CollapsibleSection("영상", Details(source.VideoSection), expanded: true));
+        content.Children.Add(CollapsibleSection("오디오", Details(source.AudioSection), expanded: true));
+        content.Children.Add(CollapsibleSection("오디오 출력", Details(source.AudioOutputSection), expanded: true));
+        content.Children.Add(CollapsibleSection("자막", Details(source.SubtitleSection), expanded: true));
+        content.Children.Add(CollapsibleSection("데이터", Details(source.DataSection), expanded: true));
+        content.Children.Add(CollapsibleSection("통계", Details(source.StatisticsSection), expanded: true));
         var diagnostics = new StackPanel();
-        diagnostics.Children.Add(CollapsibleSection("Latest error", Message(nameof(FlyleafMediaInformation.ErrorDetails)), expanded: true));
-        diagnostics.Children.Add(CollapsibleSection("Latest snapshot", Message(nameof(FlyleafMediaInformation.CaptureDetails)), expanded: true));
-        diagnostics.Children.Add(CollapsibleSection("Latest recording", Message(nameof(FlyleafMediaInformation.RecordingDetails)), expanded: true));
-        content.Children.Add(CollapsibleSection("Diagnostics", diagnostics, expanded: true));
+        diagnostics.Children.Add(CollapsibleSection("최근 오류", Message(nameof(FlyleafMediaInformation.ErrorDetails)), expanded: true));
+        diagnostics.Children.Add(CollapsibleSection("최근 스크린샷", Message(nameof(FlyleafMediaInformation.CaptureDetails)), expanded: true));
+        diagnostics.Children.Add(CollapsibleSection("최근 녹화", Message(nameof(FlyleafMediaInformation.RecordingDetails)), expanded: true));
+        content.Children.Add(CollapsibleSection("진단", diagnostics, expanded: true));
         content.Children.Add(copy);
         content.Children.Add(feedback);
     }

@@ -80,7 +80,8 @@ internal static class FlyleafPanelUI
     internal static (Border Card, Action Refresh) DelaySection(string stream, Func<long> readDelay,
         Action<long> writeDelay, Action decrease, Action increase)
     {
-        var label = Text("Delay");
+        stream = stream switch { "audio" => "오디오", "subtitle" => "자막", "video" => "영상", _ => stream };
+        var label = Text("싱크");
         label.FontWeight = FontWeights.SemiBold;
         label.Margin = new Thickness(0, 0, 6, 0);
         label.VerticalAlignment = VerticalAlignment.Center;
@@ -92,10 +93,10 @@ internal static class FlyleafPanelUI
             Padding = new Thickness(4, 2, 4, 2),
             VerticalContentAlignment = VerticalAlignment.Center,
             HorizontalContentAlignment = HorizontalAlignment.Right,
-            ToolTip = $"Enter {stream} delay in milliseconds and press Enter"
+            ToolTip = $"{stream} 싱크를 밀리초 단위로 입력하고 Enter를 누르세요"
         };
         value.SetResourceReference(FrameworkElement.StyleProperty, "FlyleafME.InputStyle");
-        System.Windows.Automation.AutomationProperties.SetName(value, $"{stream} delay in milliseconds");
+        System.Windows.Automation.AutomationProperties.SetName(value, $"{stream} 싱크 (밀리초)");
         var units = Text("ms", true);
         units.Margin = new Thickness(0, 0, 4, 0);
         units.VerticalAlignment = VerticalAlignment.Center;
@@ -123,7 +124,7 @@ internal static class FlyleafPanelUI
             if (!decimal.TryParse(value.Text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out var milliseconds) ||
                 milliseconds is < -86400000 or > 86400000)
             {
-                error.Text = "Enter a delay between −86,400,000 and 86,400,000 ms.";
+                error.Text = "싱크는 −86,400,000 ~ 86,400,000 ms 사이로 입력하세요.";
                 error.Visibility = Visibility.Visible;
                 return;
             }
@@ -139,9 +140,9 @@ internal static class FlyleafPanelUI
         };
         value.LostKeyboardFocus += (_, _) => Commit();
 
-        var earlier = IconButton("\uE738", $"Decrease {stream} delay by one step");
-        var later = IconButton("\uE710", $"Increase {stream} delay by one step");
-        var clear = ResetButton($"Reset {stream} delay");
+        var earlier = IconButton("\uE738", $"{stream} 싱크 한 단계 줄이기");
+        var later = IconButton("\uE710", $"{stream} 싱크 한 단계 늘리기");
+        var clear = ResetButton($"{stream} 싱크 초기화");
         clear.Margin = new Thickness(4, 0, 0, 0);
         earlier.Click += (_, _) => { decrease(); ShowDelay(); };
         later.Click += (_, _) => { increase(); ShowDelay(); };

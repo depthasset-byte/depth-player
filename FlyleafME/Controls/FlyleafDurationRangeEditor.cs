@@ -26,10 +26,10 @@ internal sealed class FlyleafDurationRangeEditor : StackPanel
     {
         this.read = read; this.write = write; this.apply = apply; this.maximumOff = maximumOff;
         var row = new Grid(); row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new());
-        var lower = new StackPanel { Margin = new Thickness(0, 0, 12, 0) }; lower.Children.Add(Text("Minimum · seconds", true)); lower.Children.Add(MinimumInput);
-        var upper = new StackPanel(); upper.Children.Add(Text(maximumOff ? "Maximum · 0 = off" : "Maximum · seconds", true)); upper.Children.Add(MaximumInput);
-        FlyleafSettingsSearch.Label(lower, "Minimum");
-        FlyleafSettingsSearch.Label(upper, "Maximum");
+        var lower = new StackPanel { Margin = new Thickness(0, 0, 12, 0) }; lower.Children.Add(Text("최소 · 초", true)); lower.Children.Add(MinimumInput);
+        var upper = new StackPanel(); upper.Children.Add(Text(maximumOff ? "최대 · 0 = 끔" : "최대 · 초", true)); upper.Children.Add(MaximumInput);
+        FlyleafSettingsSearch.Label(lower, "최소");
+        FlyleafSettingsSearch.Label(upper, "최대");
         Grid.SetColumn(upper, 1); row.Children.Add(lower); row.Children.Add(upper);
         Children.Add(row); Children.Add(bar); Children.Add(scale); Children.Add(error);
         foreach (var input in new[] { MinimumInput, MaximumInput })
@@ -52,14 +52,14 @@ internal sealed class FlyleafDurationRangeEditor : StackPanel
     {
         if (!dirty) return;
         if (!double.TryParse(MinimumInput.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var minimum) || !double.TryParse(MaximumInput.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var maximum))
-        { error.Text = "Enter minimum and maximum seconds."; return; }
+        { error.Text = "최소와 최대 초를 입력하세요."; return; }
         TryCommit(minimum, maximum);
     }
     internal bool TryCommit(double minimum, double maximum)
     {
         if (!double.IsFinite(minimum) || !double.IsFinite(maximum) || minimum < 0 || maximum < 0 || minimum > 86400 || maximum > 86400)
-        { error.Text = "Use finite durations between 0 and 86,400 seconds."; return false; }
-        if (minimum > maximum && !(maximumOff && maximum == 0)) { error.Text = "Minimum cannot exceed maximum."; return false; }
+        { error.Text = "0~86,400초 사이의 값을 사용하세요."; return false; }
+        if (minimum > maximum && !(maximumOff && maximum == 0)) { error.Text = "최소값은 최대값보다 클 수 없습니다."; return false; }
         error.Text = ""; dirty = false; apply(() => write(minimum, maximum)); RefreshValues(); return true;
     }
     internal void RefreshValues(bool discardDraft = false)
@@ -72,7 +72,7 @@ internal sealed class FlyleafDurationRangeEditor : StackPanel
         bool off = maximumOff && values.Maximum == 0;
         bar.IsEnabled = !off;
         bar.SetValues(off ? 0 : values.Minimum, off ? 0 : values.Maximum, extent);
-        scale.Text = off ? "Catch-up latency control is off. Set a maximum to enable it." : $"Drag range · 0–{extent:0.###} s · fields allow exact values";
+        scale.Text = off ? "지연 따라잡기가 꺼져 있습니다. 최대값을 설정하면 켜집니다." : $"범위 드래그 · 0–{extent:0.###}초 · 입력란에 정확한 값 입력 가능";
     }
     void ShowValues(double minimum, double maximum)
     {
@@ -90,7 +90,7 @@ internal sealed class FlyleafRangeBar : Canvas
 {
     readonly Rectangle track = new() { Height = 3, RadiusX = 1.5, RadiusY = 1.5 };
     readonly Rectangle selected = new() { Height = 3, RadiusX = 1.5, RadiusY = 1.5 };
-    readonly Thumb lower = Handle("Minimum"), upper = Handle("Maximum");
+    readonly Thumb lower = Handle("최소"), upper = Handle("최대");
     internal double Lower { get; private set; }
     internal double Upper { get; private set; }
     double extent = 10;
@@ -128,8 +128,8 @@ internal sealed class FlyleafRangeBar : Canvas
     }
     static Thumb Handle(string name)
     {
-        var thumb = new Thumb { Width = 18, Height = 18, Focusable = true, Cursor = Cursors.SizeWE, ToolTip = name + " · arrow keys adjust; Shift for larger steps" };
-        System.Windows.Automation.AutomationProperties.SetName(thumb, name + " duration");
+        var thumb = new Thumb { Width = 18, Height = 18, Focusable = true, Cursor = Cursors.SizeWE, ToolTip = name + " · 화살표 키로 조절, Shift는 큰 단위" };
+        System.Windows.Automation.AutomationProperties.SetName(thumb, name + " 길이");
         thumb.SetResourceReference(StyleProperty, "FlyleafME.RangeHandleStyle"); return thumb;
     }
     internal void SetValues(double minimum, double maximum, double maximumExtent)

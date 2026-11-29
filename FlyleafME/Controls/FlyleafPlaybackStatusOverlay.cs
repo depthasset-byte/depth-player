@@ -37,8 +37,8 @@ public sealed class FlyleafPlaybackStatusOverlay : Grid
         Focusable = false;
         card.HorizontalAlignment = HorizontalAlignment.Center; card.VerticalAlignment = VerticalAlignment.Center; card.MaxWidth = 460; card.Margin = new Thickness(24);
         var body = new StackPanel(); caption.TextAlignment = TextAlignment.Center; caption.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.ErrorBrush"); body.Children.Add(caption);
-        var details = FlyleafPanelUI.Button("Error details"); details.Click += (_, _) => ErrorDetailsRequested?.Invoke(this, EventArgs.Empty);
-        var dismiss = FlyleafPanelUI.Button("Dismiss"); dismiss.Margin = new Thickness(8, 0, 0, 0); dismiss.Click += (_, _) => { blockingError = ""; dismissedFailure = true; Refresh(); };
+        var details = FlyleafPanelUI.Button("오류 상세"); details.Click += (_, _) => ErrorDetailsRequested?.Invoke(this, EventArgs.Empty);
+        var dismiss = FlyleafPanelUI.Button("닫기"); dismiss.Margin = new Thickness(8, 0, 0, 0); dismiss.Click += (_, _) => { blockingError = ""; dismissedFailure = true; Refresh(); };
         errorActions.Margin = new Thickness(0, 12, 0, 0); errorActions.Children.Add(details); errorActions.Children.Add(dismiss); body.Children.Add(errorActions); card.Child = body;
         // The corner layout respects bars; the error card stays centered on the entire surface.
         corners.ColumnDefinitions.Add(new ColumnDefinition()); corners.ColumnDefinitions.Add(new ColumnDefinition());
@@ -146,7 +146,7 @@ public sealed class FlyleafPlaybackStatusOverlay : Grid
     void Refresh()
     {
         var o = Options ?? defaults;
-        string pending = display.Status == Status.Opening ? "Opening…" : seeking ? "Seeking…" : buffering ? "Buffering…" : "";
+        string pending = display.Status == Status.Opening ? "여는 중…" : seeking ? "탐색 중…" : buffering ? "버퍼링 중…" : "";
         if (pending != busy)
         {
             busy = pending; busyVisible = false; busyDelay.Stop();
@@ -155,7 +155,7 @@ public sealed class FlyleafPlaybackStatusOverlay : Grid
         bool failed = o.ShowErrors && HasBlockingError;
         if (transientError.Length > 0 && (HasBlockingError || !o.ShowErrors)) ClearTransientError();
         bool transient = transientError.Length > 0;
-        string error = failed ? blockingError.Length > 0 ? blockingError : "Unable to open media." : transientError;
+        string error = failed ? blockingError.Length > 0 ? blockingError : "미디어를 열 수 없습니다." : transientError;
         caption.Text = failed || transient ? error.Length > 220 ? error[..220] + "…" : error : "";
         caption.FontSize = clock.FontSize = recording.FontSize = busyLabel.FontSize = queueLabel.FontSize = o.FontSize;
         card.Visibility = transient || !obscured && failed ? Visibility.Visible : Visibility.Collapsed;
@@ -183,6 +183,6 @@ public sealed class FlyleafPlaybackStatusOverlay : Grid
             string format = ticks >= TimeSpan.TicksPerDay ? @"d\.hh\:mm\:ss" : @"hh\:mm\:ss";
             return TimeSpan.FromTicks(Math.Max(0, ticks)).ToString(milliseconds ? format + @"\.fff" : format);
         }
-        return live ? duration > 0 ? $"LIVE · {Time(time)} / {Time(duration)}" : "LIVE" : duration > 0 ? $"{Time(time)} / {Time(duration)}" : Time(time);
+        return live ? duration > 0 ? $"라이브 · {Time(time)} / {Time(duration)}" : "라이브" : duration > 0 ? $"{Time(time)} / {Time(duration)}" : Time(time);
     }
 }

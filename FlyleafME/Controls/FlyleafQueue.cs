@@ -45,7 +45,7 @@ public sealed class FlyleafQueueSource : NotifyPropertyChanged
         UserAgent = userAgent; Referrer = referrer;
         title = Uri.TryCreate(input, UriKind.Absolute, out var uri) && !uri.IsFile ? uri.Host + uri.AbsolutePath : Path.GetFileName(input);
         if (FlyleafDiscInput.DisplayTitle(input) is { } discTitle) { title = discTitle; HasCustomTitle = true; }
-        if (string.IsNullOrWhiteSpace(title)) title = "Media source";
+        if (string.IsNullOrWhiteSpace(title)) title = "미디어 소스";
         Children = new(children);
     }
     internal void Mark(bool value) => Set(ref current, value, propertyName: nameof(IsCurrent));
@@ -138,7 +138,7 @@ public sealed class FlyleafQueue : NotifyPropertyChanged, IDisposable
             return 0;
         }
     }
-    public string ItemCountText => CurrentItemNumber > 0 ? $"{CurrentItemNumber} / {TotalItems} items" : $"{TotalItems} items";
+    public string ItemCountText => CurrentItemNumber > 0 ? $"{CurrentItemNumber} / {TotalItems}개 항목" : $"{TotalItems}개 항목";
     public string? CurrentTitle => (nextRequest?.Source ?? pending?.Source ?? (navigationFailed ? navigationSource : currentSource)) is { HasCustomTitle: true, Children.Count: 0 } source ? source.Title : null;
     FlyleafQueueSource? NavigationSource => nextRequest?.Source ?? pending?.Source ?? navigationSource ?? currentSource;
     public bool CanNext => HasPlayer && NavigationTarget(1) != null;
@@ -255,7 +255,7 @@ public sealed class FlyleafQueue : NotifyPropertyChanged, IDisposable
         {
             nextRequest = request;
             NotifyNavigation();
-            SetMessage("Waiting to open " + source.Title);
+            SetMessage("열기 대기 중: " + source.Title);
             // The queue still opens one item at a time; interrupt only the superseded open.
             player.CancelCurrentOperation();
             return;
@@ -270,7 +270,7 @@ public sealed class FlyleafQueue : NotifyPropertyChanged, IDisposable
         if (ReferenceEquals(currentSource, request.Source) && request.Child != null)
         {
             var item = Resolve(request.Child);
-            if (item == null) { SetMessage("This source changed. Reopen it and select an available child."); return; }
+            if (item == null) { SetMessage("소스가 변경되었습니다. 다시 열고 사용 가능한 하위 항목을 선택하세요."); return; }
             request = request with { Item = item };
         }
         else SetCurrent(null);
@@ -442,12 +442,12 @@ public sealed class FlyleafQueue : NotifyPropertyChanged, IDisposable
         var retained = sources.Contains(request.Source);
         success = success && retained; navigationFailed = !success;
         if (success) { SetCurrent(request.Source); UpdateChildren(); }
-        SetMessage(success || !retained ? "" : error ?? "Could not open this source.");
+        SetMessage(success || !retained ? "" : error ?? "이 소스를 열 수 없습니다.");
         if (success && request.Item == null && request.Child != null)
         {
             // Resolve against freshly expanded library items; never reuse a cached live item.
             var item = Resolve(request.Child);
-            if (item == null) { SetMessage("The requested child is not available. Select a child from the refreshed source."); return; }
+            if (item == null) { SetMessage("요청한 하위 항목을 사용할 수 없습니다. 새로 고친 소스에서 하위 항목을 선택하세요."); return; }
             Start(request); return;
         }
         if (success && request.Play && player is { IsDisposed: false, CanPlay: true } target && !target.IsPlaying)
@@ -519,7 +519,7 @@ public sealed class FlyleafQueue : NotifyPropertyChanged, IDisposable
                 var items = LiveItems();
                 foreach (var item in items) request.Source.ApplyHttpOptions(item);
                 var selected = request.Child == null ? items.FirstOrDefault() : Resolve(request.Child);
-                if (selected == null) { Complete(request, false, "The source did not produce a playable item."); return; }
+                if (selected == null) { Complete(request, false, "소스에서 재생할 수 있는 항목을 찾지 못했습니다."); return; }
                 var configured = request with { Item = selected }; pending = configured;
                 try { player!.OpenAsync(selected); } catch (Exception ex) { Complete(configured, false, ex.Message); }
                 return;
@@ -532,7 +532,7 @@ public sealed class FlyleafQueue : NotifyPropertyChanged, IDisposable
         var request = pending;
         Post(sender, () =>
         {
-            if (request?.Item != null && ReferenceEquals(request, pending)) Complete(request, e.Success && ReferenceEquals(e.Item, request.Item), e.Error ?? "Selection changed while opening.");
+            if (request?.Item != null && ReferenceEquals(request, pending)) Complete(request, e.Success && ReferenceEquals(e.Item, request.Item), e.Error ?? "여는 중에 선택이 바뀌었습니다.");
             else UpdateChildren();
             NotifyNavigation();
         });

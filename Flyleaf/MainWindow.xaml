@@ -5,7 +5,7 @@
         Title="Su플레이어" Width="900" Height="560"
         MinWidth="404" MinHeight="260"
         WindowStyle="None" ResizeMode="CanResize" AllowsTransparency="False"
-        FontFamily="Segoe UI" FontSize="13"
+        FontFamily="Segoe UI, Malgun Gothic" FontSize="13"
         Background="Black"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         DpiChanged="Window_DpiChanged" StateChanged="Window_StateChanged" Closed="Window_Closed">
@@ -33,8 +33,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <me:FlyleafLogo Grid.Column="0" Width="28" Height="28" Margin="6,0,2,0"/>
-                                    <TextBlock Grid.Column="1" Text="lyleaf" FontSize="16" FontWeight="SemiBold"
+                                    <me:FlyleafLogo Grid.Column="0" Width="24" Height="24" Margin="8,0,6,0"/>
+                                    <TextBlock Grid.Column="1" Text="Su플레이어" FontSize="15" FontWeight="SemiBold"
                                                Foreground="{DynamicResource FlyleafME.OverlayTextBrush}"
                                                VerticalAlignment="Center"/>
                                     <Border Grid.Column="2" Width="1" Height="22" Margin="10,0" Opacity="0.5"
@@ -57,8 +57,8 @@
                                 </Grid>
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="QueueSearchButton" Content="&#xE721;" ToolTip="Search queue" Focusable="False"
-                                            AutomationProperties.Name="Search queue" Click="QueueSearch_Click" ToolTipOpening="QueueSearch_ToolTipOpening">
+                                    <Button x:Name="QueueSearchButton" Content="&#xE721;" ToolTip="재생목록 검색" Focusable="False"
+                                            AutomationProperties.Name="재생목록 검색" Click="QueueSearch_Click" ToolTipOpening="QueueSearch_ToolTipOpening">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource FlyleafME.OverlayIconButtonStyle}">
                                                 <Style.Triggers>
@@ -70,25 +70,25 @@
                                         </Button.Style>
                                     </Button>
                                     <StackPanel x:Name="PlayerActions" Orientation="Horizontal">
-                                        <Button x:Name="ThemeButton" Content="&#xE790;" ToolTip="Theme and accent options" Focusable="False"
-                                                AutomationProperties.Name="Theme and accent options" ContextMenuService.IsEnabled="False"
+                                        <Button x:Name="ThemeButton" Content="&#xE790;" ToolTip="테마 및 강조색 옵션" Focusable="False"
+                                                AutomationProperties.Name="테마 및 강조색 옵션" ContextMenuService.IsEnabled="False"
                                                 Click="OpenThemeMenu_Click" Foreground="{DynamicResource FlyleafME.AccentIconBrush}"
                                                 Style="{StaticResource FlyleafME.OverlayIconButtonStyle}">
                                             <Button.ContextMenu>
                                                 <ContextMenu Placement="Bottom" Style="{StaticResource FlyleafME.ThemeContextMenuStyle}">
-                                                    <MenuItem x:Name="DarkThemeMenuItem" Header="Dark" Tag="Dark" IsCheckable="True"
+                                                    <MenuItem x:Name="DarkThemeMenuItem" Header="어둡게" Tag="Dark" IsCheckable="True"
                                                               Style="{StaticResource FlyleafME.ThemeMenuItemStyle}" Click="ThemeMenu_Click"/>
-                                                    <MenuItem x:Name="LightThemeMenuItem" Header="Light" Tag="Light" IsCheckable="True"
+                                                    <MenuItem x:Name="LightThemeMenuItem" Header="밝게" Tag="Light" IsCheckable="True"
                                                               Style="{StaticResource FlyleafME.ThemeMenuItemStyle}" Click="ThemeMenu_Click"/>
-                                                    <MenuItem x:Name="SystemThemeMenuItem" Header="Follow Windows" Tag="System" IsCheckable="True"
+                                                    <MenuItem x:Name="SystemThemeMenuItem" Header="Windows 설정 따르기" Tag="System" IsCheckable="True"
                                                               Style="{StaticResource FlyleafME.ThemeMenuItemStyle}" Click="ThemeMenu_Click"/>
                                                     <Separator Style="{StaticResource FlyleafME.ThemeMenuSeparatorStyle}"/>
-                                                    <MenuItem x:Name="AccentMenu" Header="Accent color"
+                                                    <MenuItem x:Name="AccentMenu" Header="강조색"
                                                               Style="{StaticResource FlyleafME.ThemeMenuItemStyle}"/>
                                                     <Separator Style="{StaticResource FlyleafME.ThemeMenuSeparatorStyle}"/>
-                                                    <MenuItem x:Name="SeekWhileDraggingMenuItem" Header="Seek while dragging" IsCheckable="True"
+                                                    <MenuItem x:Name="SeekWhileDraggingMenuItem" Header="끄는 동안 탐색" IsCheckable="True"
                                                               Style="{StaticResource FlyleafME.ThemeMenuItemStyle}"/>
-                                                    <MenuItem x:Name="KeepWindowRatioMenuItem" Header="Keep window aspect ratio" IsCheckable="True"
+                                                    <MenuItem x:Name="KeepWindowRatioMenuItem" Header="창 화면 비율 유지" IsCheckable="True"
                                                               Checked="KeepWindowRatio_Checked"
                                                               Style="{StaticResource FlyleafME.ThemeMenuItemStyle}"/>
                                                 </ContextMenu>
@@ -96,7 +96,7 @@
                                         </Button>
                                     </StackPanel>
                                     <StackPanel x:Name="WindowActions" Orientation="Horizontal">
-                                        <ToggleButton x:Name="PinButton" ToolTip="Always on top" Focusable="False"
+                                        <ToggleButton x:Name="PinButton" ToolTip="항상 위" Focusable="False"
                                                       Style="{StaticResource FlyleafME.OverlayIconToggleStyle}">
                                             <Canvas Width="18" Height="18">
                                                 <Path Data="M 6,3 L 12,3 M 7,3 L 7,8 L 5,11 L 13,11 L 11,8 L 11,3 M 9,11 L 9,17"
@@ -104,7 +104,7 @@
                                                       StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             </Canvas>
                                         </ToggleButton>
-                                        <Button ToolTip="Minimize" Click="Minimize_Click" Focusable="False"
+                                        <Button ToolTip="최소화" Click="Minimize_Click" Focusable="False"
                                                 Style="{StaticResource FlyleafME.OverlayIconButtonStyle}">
                                             <Canvas Width="18" Height="18">
                                                 <Path Data="M 3,14.5 L 15,14.5"
@@ -112,14 +112,14 @@
                                                       StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             </Canvas>
                                         </Button>
-                                        <Button x:Name="MaximizeButton" Content="&#xE922;" ToolTip="Maximize" Focusable="False"
+                                        <Button x:Name="MaximizeButton" Content="&#xE922;" ToolTip="최대화" Focusable="False"
                                                 Click="Maximize_Click"
                                                 Style="{StaticResource FlyleafME.OverlayIconButtonStyle}"/>
                                     </StackPanel>
-                                    <ToggleButton x:Name="FullscreenButton" Content="&#xE740;" ToolTip="Fullscreen / restore" Focusable="False"
+                                    <ToggleButton x:Name="FullscreenButton" Content="&#xE740;" ToolTip="전체 화면 / 복원" Focusable="False"
                                                   Checked="Fullscreen_Changed" Unchecked="Fullscreen_Changed"
                                                   Style="{StaticResource FlyleafME.OverlayIconToggleStyle}"/>
-                                    <Button x:Name="CloseButton" Content="&#xE8BB;" ToolTip="Close" Click="Close_Click" Focusable="False"
+                                    <Button x:Name="CloseButton" Content="&#xE8BB;" ToolTip="닫기" Click="Close_Click" Focusable="False"
                                             Style="{StaticResource FlyleafME.OverlayIconButtonStyle}"/>
                                 </StackPanel>
                             </Grid>

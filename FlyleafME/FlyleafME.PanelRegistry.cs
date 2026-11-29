@@ -26,17 +26,17 @@ public partial class FlyleafME
     {
         Dispatcher.VerifyAccess();
         ObjectDisposedException.ThrowIf(disposed, this);
-        Add(new("audio", "Audio", c => new FlyleafAudioPanel { Context = c }) { PreferredWidth = 340 });
-        Add(new("playback", "Playback", c => new FlyleafPlaybackPanel { Context = c })
+        Add(new("audio", "오디오", c => new FlyleafAudioPanel { Context = c }) { PreferredWidth = 340 });
+        Add(new("playback", "재생", c => new FlyleafPlaybackPanel { Context = c })
         { MinimumWidth = 300, PreferredWidth = 360, PreferredFloatingHeight = 680 });
-        Add(new("subtitles", "Subtitles", c => new FlyleafSubtitlesPanel { Context = c }) { PreferredWidth = 340 });
-        Add(new("information", "Media information", c => new FlyleafInformationPanel { Context = c })
+        Add(new("subtitles", "자막", c => new FlyleafSubtitlesPanel { Context = c }) { PreferredWidth = 340 });
+        Add(new("information", "미디어 정보", c => new FlyleafInformationPanel { Context = c })
         { MinimumWidth = 300, PreferredWidth = 360, PreferredFloatingHeight = 680, DefaultMode = FlyleafPanelMode.Docked });
-        Add(new("video", "Video adjustments", c => new FlyleafVideoPanel { Context = c })
+        Add(new("video", "영상 조정", c => new FlyleafVideoPanel { Context = c })
         { MinimumWidth = 300, PreferredWidth = 360, PreferredFloatingHeight = 680 });
-        Add(new("queue", "Queue", c => new FlyleafQueuePanel { Context = c })
+        Add(new("queue", "재생목록", c => new FlyleafQueuePanel { Context = c })
         { HandlesScrolling = true, MinimumWidth = 300, PreferredWidth = 360, PreferredFloatingHeight = 680, DefaultMode = FlyleafPanelMode.Docked });
-        Add(new("settings", "Settings", c =>
+        Add(new("settings", "설정", c =>
         {
             var settings = new FlyleafSettingsPanel { Context = c };
             configureSettings?.Invoke(settings);

@@ -54,7 +54,7 @@ public abstract class FlyleafTextOptionsEditor : StackPanel
     }
     protected void Number(string title, Func<double> read, Action<double> write)
         => Entry(title, () => read().ToString("0.###", CultureInfo.CurrentCulture), text =>
-        { if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value)) throw new ArgumentException("Enter a number."); write(value); }, 76);
+        { if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value)) throw new ArgumentException("숫자를 입력하세요."); write(value); }, 76);
     protected void Toggle(string title, Func<bool> read, Action<bool> write)
     {
         var check = new CheckBox { Content = title, Margin = new Thickness(0, 6, 0, 6) }; check.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle");
@@ -71,7 +71,7 @@ public abstract class FlyleafTextOptionsEditor : StackPanel
     protected void Color(string title, Func<string> read, Action<string> write)
     {
         var input = Entry(title, read, write, out var choose, 108);
-        input.ToolTip = "#RRGGBB or #AARRGGBB · alpha controls transparency";
+        input.ToolTip = "#RRGGBB 또는 #AARRGGBB · 알파 값이 투명도를 정합니다";
         var row = (Grid)Children[^1]; row.Children.Remove(input);
         var body = new StackPanel { Orientation = Orientation.Horizontal };
         var swatch = FlyleafColorPicker.Swatch(title, out var chip);
@@ -81,7 +81,7 @@ public abstract class FlyleafTextOptionsEditor : StackPanel
         {
             var menu = new ContextMenu { PlacementTarget = swatch, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
             menu.SetResourceReference(StyleProperty, "FlyleafME.ThemeContextMenuStyle");
-            var picker = new MenuItem { Header = "Pick a color…" };
+            var picker = new MenuItem { Header = "색 선택…" };
             picker.Click += (_, _) =>
             {
                 menu.IsOpen = false;
@@ -91,7 +91,7 @@ public abstract class FlyleafTextOptionsEditor : StackPanel
             };
             menu.Items.Add(picker);
             menu.Items.Add(new Separator());
-            foreach (var (name, value) in new[] { ("White", "#FFFFFFFF"), ("Black", "#FF000000"), ("Yellow", "#FFFFFF00"), ("Warm white", "#FFFFE8C0"), ("Cyan", "#FF80E8FF"), ("Transparent", "#00000000") })
+            foreach (var (name, value) in new[] { ("흰색", "#FFFFFFFF"), ("검은색", "#FF000000"), ("노란색", "#FFFFFF00"), ("따뜻한 흰색", "#FFFFE8C0"), ("청록색", "#FF80E8FF"), ("투명", "#00000000") })
             {
                 var item = new MenuItem { Header = name, Icon = new Border { Width = 14, Height = 14, Background = FlyleafTextValues.Brush(value), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) } };
                 item.Click += (_, _) => choose(value); menu.Items.Add(item);
@@ -123,23 +123,23 @@ public sealed class FlyleafSubtitleAppearanceEditor : FlyleafTextOptionsEditor
         font.LostKeyboardFocus += (_, _) => CommitFont();
         font.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitFont(); e.Handled = true; } };
         font.SelectionChanged += (_, _) => { if (!Updating && font.SelectedItem is string family) Apply(() => o.FontFamily = family); };
-        RefreshWith(() => { if (!font.IsKeyboardFocusWithin) font.Text = o.FontFamily; }); Row("Font", font);
-        Number("Size", () => o.FontSize, v => o.FontSize = v);
-        Toggle("Bold", () => o.Bold, v => o.Bold = v); Toggle("Italic", () => o.Italic, v => o.Italic = v);
+        RefreshWith(() => { if (!font.IsKeyboardFocusWithin) font.Text = o.FontFamily; }); Row("글꼴", font);
+        Number("크기", () => o.FontSize, v => o.FontSize = v);
+        Toggle("굵게", () => o.Bold, v => o.Bold = v); Toggle("기울임꼴", () => o.Italic, v => o.Italic = v);
         var bold = (CheckBox)Children[^2]; var italic = (CheckBox)Children[^1];
         Children.Remove(bold); Children.Remove(italic); bold.Margin = new Thickness(0, 6, 12, 6);
-        var styles = new StackPanel { Orientation = Orientation.Horizontal }; styles.Children.Add(bold); styles.Children.Add(italic); Row("Style", styles);
-        Color("Text color", () => o.Color, v => o.Color = v);
-        Color("Outline color", () => o.OutlineColor, v => o.OutlineColor = v);
-        Number("Outline", () => o.OutlineThickness, v => o.OutlineThickness = v);
-        Number("Bottom offset", () => o.BottomOffset, v => o.BottomOffset = v);
-        Toggle("Keep inside video", () => o.WithinVideo, v => o.WithinVideo = v);
-        Children.Add(Text("Size, outline and offset scale with the playback area. Text subtitles only; bitmap subtitles keep their own appearance.", true));
-        var preview = new FlyleafSubtitleText { Text = "The quick brown fox\nSubtitle appearance preview", Options = o, Height = 125 };
+        var styles = new StackPanel { Orientation = Orientation.Horizontal }; styles.Children.Add(bold); styles.Children.Add(italic); Row("스타일", styles);
+        Color("글자 색", () => o.Color, v => o.Color = v);
+        Color("외곽선 색", () => o.OutlineColor, v => o.OutlineColor = v);
+        Number("외곽선", () => o.OutlineThickness, v => o.OutlineThickness = v);
+        Number("아래쪽 여백", () => o.BottomOffset, v => o.BottomOffset = v);
+        Toggle("영상 영역 안에 표시", () => o.WithinVideo, v => o.WithinVideo = v);
+        Children.Add(Text("크기, 외곽선, 여백은 재생 영역 크기에 맞춰 조정됩니다. 텍스트 자막에만 적용되며 비트맵 자막은 원래 모양을 유지합니다.", true));
+        var preview = new FlyleafSubtitleText { Text = "다람쥐 헌 쳇바퀴에 타고파\n자막 모양 미리보기", Options = o, Height = 125 };
         Children.Add(new Border { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 44, 53)), Child = preview, Margin = new Thickness(0, 10, 0, 8), ClipToBounds = true });
         if (ShowResetButton)
         {
-            var reset = ResetButton("Reset appearance");
+            var reset = ResetButton("글자 모양 초기화");
             reset.HorizontalAlignment = HorizontalAlignment.Left;
             reset.Click += (_, _) => Reset();
             Children.Add(reset);
@@ -161,6 +161,7 @@ public sealed class FlyleafSubtitleAppearanceEditor : FlyleafTextOptionsEditor
 public sealed class FlyleafOSDOptionsEditor : FlyleafTextOptionsEditor
 {
     sealed record PositionChoice(FlyleafOSDPosition Value, string Name) { public override string ToString() => Name; }
+    sealed record PolicyChoice(FlyleafVisibilityPolicy Value, string Name) { public override string ToString() => Name; }
     public static readonly DependencyProperty OptionsProperty = DependencyProperty.Register(nameof(Options), typeof(FlyleafOSDOptions), typeof(FlyleafOSDOptionsEditor), new PropertyMetadata(null, OptionsChanged));
     public FlyleafOSDOptions? Options { get => (FlyleafOSDOptions?)GetValue(OptionsProperty); set => SetValue(OptionsProperty, value); }
     public bool ShowResetButton { get; init; } = true;
@@ -175,27 +176,28 @@ public sealed class FlyleafOSDOptionsEditor : FlyleafTextOptionsEditor
     void Build()
     {
         Begin(); if (Options is not { } o) return;
-        Toggle("Show action messages", () => o.Enabled, v => o.Enabled = v);
-        Toggle("Show playback status", () => o.ShowStatus, v => o.ShowStatus = v);
-        Toggle("Show error messages", () => o.ShowErrors, v => o.ShowErrors = v);
-        Choice("Time display", Enum.GetValues<FlyleafVisibilityPolicy>(), () => o.TimeDisplay, v => o.TimeDisplay = v);
-        Children.Add(Text("Auto shows playback time during mouse or keyboard activity and seeking while the playback bar is hidden. Static images have no playback clock. Recording keeps a separate REC indicator.", true));
-        Toggle("Show milliseconds", () => o.ShowMilliseconds, v => o.ShowMilliseconds = v);
-        Choice("Queue display", Enum.GetValues<FlyleafVisibilityPolicy>(), () => o.QueueDisplay, v => o.QueueDisplay = v);
-        Children.Add(Text("Auto shows the queue position and title during activity and temporarily when changing items. Always keeps them visible; Never hides them. Only queues with more than one item are shown.", true));
-        Number("Duration · s", () => o.DurationSeconds, v => o.DurationSeconds = v);
-        Children.Add(Text("Duration applies to timed action and status messages and automatic queue feedback, not ongoing playback operations or errors.", true));
-        Number("Text size", () => o.FontSize, v => o.FontSize = v);
+        Toggle("동작 메시지 표시", () => o.Enabled, v => o.Enabled = v);
+        Toggle("재생 상태 표시", () => o.ShowStatus, v => o.ShowStatus = v);
+        Toggle("오류 메시지 표시", () => o.ShowErrors, v => o.ShowErrors = v);
+        var policies = Enum.GetValues<FlyleafVisibilityPolicy>().Select(p => new PolicyChoice(p, p switch { FlyleafVisibilityPolicy.Auto => "자동", FlyleafVisibilityPolicy.Always => "항상", FlyleafVisibilityPolicy.Never => "안 함", _ => p.ToString() })).ToArray();
+        Choice("시간 표시", policies, () => policies.Single(p => p.Value == o.TimeDisplay), v => o.TimeDisplay = v.Value);
+        Children.Add(Text("'자동'은 재생 바가 숨겨져 있을 때 마우스·키보드 조작이나 탐색 중에 재생 시간을 표시합니다. 정지 이미지에는 재생 시간이 없습니다. 녹화 중에는 별도의 REC 표시가 나타납니다.", true));
+        Toggle("밀리초 표시", () => o.ShowMilliseconds, v => o.ShowMilliseconds = v);
+        Choice("재생목록 표시", policies, () => policies.Single(p => p.Value == o.QueueDisplay), v => o.QueueDisplay = v.Value);
+        Children.Add(Text("'자동'은 조작 중이거나 항목이 바뀔 때 잠시 재생목록 위치와 제목을 표시합니다. '항상'은 계속 표시하고 '안 함'은 숨깁니다. 항목이 두 개 이상인 재생목록만 표시됩니다.", true));
+        Number("표시 시간 · 초", () => o.DurationSeconds, v => o.DurationSeconds = v);
+        Children.Add(Text("표시 시간은 일정 시간 동안 나타나는 동작·상태 메시지와 자동 재생목록 알림에 적용되며, 진행 중인 재생 작업이나 오류에는 적용되지 않습니다.", true));
+        Number("글자 크기", () => o.FontSize, v => o.FontSize = v);
         var positions = Enum.GetValues<FlyleafOSDPosition>().Select(p => new PositionChoice(p, FlyleafPluginOptionDescriptions.Label(p.ToString()))).ToArray();
-        Choice("Messages", positions, () => positions.Single(p => p.Value == o.Position), v => o.Position = v.Value);
-        Choice("Clock / queue position", positions, () => positions.Single(p => p.Value == o.ClockPosition), v => o.ClockPosition = v.Value);
-        Children.Add(Text("The Messages position applies to status and action messages, which are displayed independently. Queue information, clock and recording share a corner. Errors always appear in the center; transient errors time out after 7 seconds or clear on recovery. Blocking errors remain until recovery or dismissal.", true));
-        var preview = Button("Preview message"); preview.HorizontalAlignment = HorizontalAlignment.Left; preview.Margin = new Thickness(0, 8, 0, 0);
+        Choice("메시지 위치", positions, () => positions.Single(p => p.Value == o.Position), v => o.Position = v.Value);
+        Choice("시계 / 재생목록 위치", positions, () => positions.Single(p => p.Value == o.ClockPosition), v => o.ClockPosition = v.Value);
+        Children.Add(Text("메시지 위치는 상태·동작 메시지에 적용되며 각각 따로 표시됩니다. 재생목록 정보, 시계, 녹화 표시는 같은 모서리를 함께 씁니다. 오류는 항상 가운데에 표시되며, 일시적인 오류는 7초 뒤나 복구되면 사라집니다. 재생을 막는 오류는 복구되거나 닫을 때까지 남아 있습니다.", true));
+        var preview = Button("메시지 미리보기"); preview.HorizontalAlignment = HorizontalAlignment.Left; preview.Margin = new Thickness(0, 8, 0, 0);
         RefreshWith(() => preview.IsEnabled = o.Enabled);
         preview.Click += (_, _) => PreviewRequested?.Invoke(this, EventArgs.Empty); Children.Add(preview);
         if (ShowResetButton)
         {
-            var reset = ResetButton("Reset messages");
+            var reset = ResetButton("메시지 설정 초기화");
             reset.HorizontalAlignment = HorizontalAlignment.Left;
             reset.Margin = new Thickness(0, 8, 0, 0);
             reset.Click += (_, _) => Reset();

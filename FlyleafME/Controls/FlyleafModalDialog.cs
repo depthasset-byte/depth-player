@@ -24,7 +24,7 @@ public abstract class FlyleafModalDialog : Window
 
         var header = new DockPanel { Background = Brushes.Transparent, Margin = new Thickness(12, 6, 6, 6) };
         var close = FlyleafPanelUI.Button("×");
-        close.ToolTip = "Close";
+        close.ToolTip = "닫기";
         close.Padding = new Thickness(8, 1, 8, 1);
         close.MinHeight = 28;
         close.Click += (_, _) => DialogResult = false;

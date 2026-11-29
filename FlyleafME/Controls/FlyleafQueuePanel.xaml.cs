@@ -98,7 +98,7 @@ public partial class FlyleafQueuePanel : UserControl
                     desired.Add(source); desired.AddRange(children); matches += children.Length;
                 }
             }
-        SearchCount.Text = IsSearching ? $"{matches} matching" : "";
+        SearchCount.Text = IsSearching ? $"{matches}개 일치" : "";
         NoSearchResults.Visibility = IsSearching && matches == 0 ? Visibility.Visible : Visibility.Collapsed;
         var selection = Items.SelectedItems.Cast<object>().ToArray();
         var desiredSet = desired.ToHashSet();
@@ -232,7 +232,7 @@ public partial class FlyleafQueuePanel : UserControl
 
     void ShuffleQueue()
     {
-        queue?.ShuffleItems(); Context?.MediaElement?.ShowOSD("Queue shuffled");
+        queue?.ShuffleItems(); Context?.MediaElement?.ShowOSD("재생목록을 무작위로 섞었습니다");
     }
     void Add_Click(object sender, RoutedEventArgs e) => OpenToolbarMenu(CreateAddMenu());
     void Queue_Click(object sender, RoutedEventArgs e) => OpenToolbarMenu(CreateQueueMenu());
@@ -280,8 +280,8 @@ public partial class FlyleafQueuePanel : UserControl
                 ? Items.SelectedItems.Cast<object>() : new[] { item };
             var removable = selection.OfType<FlyleafQueueSource>().ToArray();
 
-            FlyleafMenuItems.Add(menu, "Play", target.HasPlayer ? () => PlayItem(item) : null).InputGestureText = "Enter";
-            FlyleafMenuItems.Add(menu, "Remove selected", removable.Length > 0 ? () => target.Remove(removable) : null)
+            FlyleafMenuItems.Add(menu, "재생", target.HasPlayer ? () => PlayItem(item) : null).InputGestureText = "Enter";
+            FlyleafMenuItems.Add(menu, "선택 항목 제거", removable.Length > 0 ? () => target.Remove(removable) : null)
                 .InputGestureText = "Delete";
             if (Context?.MediaElement is { } view && view.IsPanelRegistered("downloads"))
             {
@@ -292,7 +292,7 @@ public partial class FlyleafQueuePanel : UserControl
                     FlyleafQueueSource source => new[] { FlyleafDownloadTarget.From(source) },
                     _ => Array.Empty<FlyleafDownloadTarget>()
                 }).Distinct().ToArray();
-                FlyleafMenuItems.Add(menu, "Download selected…", targets.Length == 0 ? null : () =>
+                FlyleafMenuItems.Add(menu, "선택 항목 다운로드…", targets.Length == 0 ? null : () =>
                 {
                     if (view.ShowPanel("downloads").Editor is FlyleafDownloadsPanel panel) panel.AddDownloads(targets);
                 });
@@ -302,8 +302,8 @@ public partial class FlyleafQueuePanel : UserControl
 
         if (Context?.MediaElement != null)
         {
-            AddImportChoices(FlyleafMenuItems.Group(menu, "Add"));
-            AddQueueChoices(FlyleafMenuItems.Group(menu, "Queue"));
+            AddImportChoices(FlyleafMenuItems.Group(menu, "추가"));
+            AddQueueChoices(FlyleafMenuItems.Group(menu, "재생목록"));
         }
 
         if (target != null)
@@ -311,12 +311,12 @@ public partial class FlyleafQueuePanel : UserControl
             FlyleafMenuItems.Separator(menu);
             if (target.Sources.Count >= 2)
             {
-                AddSortChoices(FlyleafMenuItems.Group(menu, "Sort"));
-                FlyleafMenuItems.Add(menu, "Shuffle", ShuffleQueue);
+                AddSortChoices(FlyleafMenuItems.Group(menu, "정렬"));
+                FlyleafMenuItems.Add(menu, "무작위 섞기", ShuffleQueue);
                 FlyleafMenuItems.Separator(menu);
             }
-            FlyleafMenuItems.Add(menu, "Auto-next", () => target.AutoAdvance = !target.AutoAdvance, target.AutoAdvance).IsCheckable = true;
-            FlyleafMenuItems.Add(menu, "Repeat queue", () => target.Repeat = !target.Repeat, target.Repeat).IsCheckable = true;
+            FlyleafMenuItems.Add(menu, "자동 다음 항목", () => target.AutoAdvance = !target.AutoAdvance, target.AutoAdvance).IsCheckable = true;
+            FlyleafMenuItems.Add(menu, "재생목록 반복", () => target.Repeat = !target.Repeat, target.Repeat).IsCheckable = true;
         }
     }
 

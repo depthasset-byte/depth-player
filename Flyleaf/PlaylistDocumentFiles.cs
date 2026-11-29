@@ -11,7 +11,7 @@ internal static class PlaylistDocumentFiles
         // Validate before opening/reading: a movie selected in a playlist dialog
         // must never be accumulated in memory as playlist text.
         if (!FlyleafPlaylistSerializer.IsSupportedExtension(Path.GetExtension(path)))
-            throw new FormatException("Choose a .fpls, .m3u, .m3u8 or .pls playlist. To play media files, use Open media or Queue → Add files, then Play.");
+            throw new FormatException("재생목록(.fpls, .m3u, .m3u8, .pls)을 선택하세요. 미디어 파일을 재생하려면 [미디어 열기] 또는 [재생목록 → 파일 추가]를 사용한 뒤 재생하세요.");
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
         return await ReadTextAsync(stream, cancellationToken);
     }
@@ -34,5 +34,5 @@ internal static class PlaylistDocumentFiles
         return await reader.ReadToEndAsync(cancellationToken);
     }
 
-    internal static FormatException TooLarge() => new("Playlist documents are limited to 16 MiB. Choose a smaller playlist document; media files should be opened as media sources.");
+    internal static FormatException TooLarge() => new("재생목록 문서는 16 MiB까지만 열 수 있습니다. 더 작은 재생목록을 선택하세요. 미디어 파일은 미디어로 열어야 합니다.");
 }

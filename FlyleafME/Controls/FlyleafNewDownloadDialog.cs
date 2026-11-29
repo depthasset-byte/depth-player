@@ -12,13 +12,13 @@ namespace Flyleaf.Controls.WPF;
 internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
 {
     readonly TextBox input = new(), folder = new(), name = new(), extension = new();
-    readonly CheckBox scheduledStart = new() { Content = "Start at a specific date and time" }, limitedDuration = new() { Content = "Limit recording duration" };
+    readonly CheckBox scheduledStart = new() { Content = "지정한 날짜와 시간에 시작" }, limitedDuration = new() { Content = "녹화 시간 제한" };
     readonly DatePicker recordingDate = new() { SelectedDateFormat = DatePickerFormat.Short };
     readonly ComboBox startHour = new(), startMinute = new(), durationDays = new(), durationHours = new(), durationMinutes = new(), durationSeconds = new();
     readonly IReadOnlyList<FlyleafDownloadTarget>? targets;
     bool Batch => targets is { Count: > 1 };
     readonly TextBlock error = ValidationMessage(), resolved = Text("", true);
-    readonly CheckBox defaultAudio = new() { Content = "Follow video (suggest audio)", IsChecked = true };
+    readonly CheckBox defaultAudio = new() { Content = "영상에 맞춤 (오디오 추천)", IsChecked = true };
     readonly StackPanel advanced = new() { Visibility = Visibility.Collapsed };
     readonly ComboBox mode = new(), media = new(), videoInputs = new(), audioInputs = new();
     readonly ComboBox videoStreams = new(), audioStreams = new();
@@ -33,7 +33,7 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
     bool Custom => mode.SelectedIndex == 1;
     bool FollowAudio => defaultAudio.IsChecked == true;
 
-    internal FlyleafNewDownloadDialog(ResourceDictionary theme, string? initialInput, string downloadFolder, Config? source, IReadOnlyList<FlyleafDownloadTarget>? targets = null) : base(targets is { Count: > 1 } ? "New downloads" : "New download")
+    internal FlyleafNewDownloadDialog(ResourceDictionary theme, string? initialInput, string downloadFolder, Config? source, IReadOnlyList<FlyleafDownloadTarget>? targets = null) : base(targets is { Count: > 1 } ? "새 다운로드 (여러 항목)" : "새 다운로드")
     {
         this.targets = targets;
         config = FlyleafDownloadManager.CreateConfig(source);
@@ -54,7 +54,7 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
             ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false
         });
         var body = new StackPanel { Margin = new Thickness(14, 4, 14, 12) };
-        input.Text = Batch ? $"{targets!.Count} selected queue items" : targets?[0].Input ?? initialInput ?? ""; folder.Text = downloadFolder;
+        input.Text = Batch ? $"선택한 재생목록 항목 {targets!.Count}개" : targets?[0].Input ?? initialInput ?? ""; folder.Text = downloadFolder;
         if (Batch) { input.ToolTip = string.Join(Environment.NewLine, targets!.Select(t => t.Title ?? t.Input)); name.IsEnabled = false; }
         foreach (var box in new[] { input, folder, name, extension }) box.SetResourceReference(StyleProperty, "FlyleafME.InputStyle");
         foreach (var combo in new[] { mode, media, videoInputs, audioInputs, videoStreams, audioStreams, startHour, startMinute, durationDays, durationHours, durationMinutes, durationSeconds })
@@ -64,26 +64,26 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
             combo.MaxDropDownHeight = 280;
         }
         defaultAudio.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle");
-        body.Children.Add(FieldLabel("Input URL or file"));
-        browseInput = IconButton("\uE838", "Browse input file");
+        body.Children.Add(FieldLabel("입력 URL 또는 파일"));
+        browseInput = IconButton("\uE838", "입력 파일 찾아보기");
         browseInput.Click += (_, _) =>
         {
-            var dialog = new OpenFileDialog { Filter = "All files|*.*" };
+            var dialog = new OpenFileDialog { Filter = "모든 파일|*.*" };
             if (dialog.ShowDialog(this) == true) input.Text = dialog.FileName;
         };
         body.Children.Add(WithButton(input, browseInput));
         if (targets != null) { input.IsReadOnly = true; browseInput.IsEnabled = false; }
-        mode.ItemsSource = Batch ? new[] { "Automatic" } : new[] { "Automatic", "Custom" }; mode.SelectedIndex = 0;
-        media.ItemsSource = new[] { "Video + audio", "Video only", "Audio only" }; media.SelectedIndex = 0;
-        var automatic = Section("Media selection", media, Text("Uses the library's recommended streams. No input inspection is needed.", true));
-        body.Children.Add(Section("Download mode", mode)); body.Children.Add(automatic);
-        inspect = Button("Resolve streams…"); inspect.Margin = new Thickness(0, 6, 0, 4); inspect.Visibility = Visibility.Collapsed;
+        mode.ItemsSource = Batch ? new[] { "자동" } : new[] { "자동", "사용자 지정" }; mode.SelectedIndex = 0;
+        media.ItemsSource = new[] { "영상 + 오디오", "영상만", "오디오만" }; media.SelectedIndex = 0;
+        var automatic = Section("미디어 선택", media, Text("라이브러리가 추천하는 스트림을 사용합니다. 입력을 미리 분석할 필요가 없습니다.", true));
+        body.Children.Add(Section("다운로드 방식", mode)); body.Children.Add(automatic);
+        inspect = Button("스트림 분석…"); inspect.Margin = new Thickness(0, 6, 0, 4); inspect.Visibility = Visibility.Collapsed;
         inspect.Click += async (_, _) => await InspectAsync();
         body.Children.Add(inspect); body.Children.Add(resolved);
         defaultAudio.Margin = new Thickness(0, 8, 0, 4);
-        advanced.Children.Add(Section("Video", Text("External input (if available)", true), videoInputs, Text("Output stream", true), videoStreams));
-        advanced.Children.Add(Section("Audio", defaultAudio, Text("External input (if available)", true), audioInputs, Text("Output stream", true), audioStreams));
-        advanced.Children.Add(Text("Choose one video and one audio track, or None for either. Changing an external input inspects only that input. Choose Automatic for the recommended streams.", true));
+        advanced.Children.Add(Section("영상", Text("외부 입력 (있는 경우)", true), videoInputs, Text("출력 스트림", true), videoStreams));
+        advanced.Children.Add(Section("오디오", defaultAudio, Text("외부 입력 (있는 경우)", true), audioInputs, Text("출력 스트림", true), audioStreams));
+        advanced.Children.Add(Text("영상 트랙과 오디오 트랙을 하나씩 고르거나, 필요 없으면 '없음'을 선택하세요. 외부 입력을 바꾸면 해당 입력만 다시 분석합니다. 추천 스트림을 쓰려면 '자동'을 선택하세요.", true));
         body.Children.Add(advanced);
         mode.SelectionChanged += async (_, _) =>
         {
@@ -100,21 +100,21 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
         audioStreams.SelectionChanged += (_, _) => { if (!updating) UpdateResolved(); };
         defaultAudio.Checked += async (_, _) => await FollowAudioAsync();
         defaultAudio.Unchecked += (_, _) => { if (!updating) { UpdateSelectors(); UpdateResolved(); } };
-        body.Children.Add(FieldLabel("Download folder"));
-        var browseFolder = IconButton("\uE838", "Browse download folder");
+        body.Children.Add(FieldLabel("다운로드 폴더"));
+        var browseFolder = IconButton("\uE838", "다운로드 폴더 찾아보기");
         browseFolder.Click += (_, _) =>
         {
-            var dialog = new OpenFolderDialog { Title = "Download folder" };
+            var dialog = new OpenFolderDialog { Title = "다운로드 폴더" };
             if (Directory.Exists(folder.Text)) dialog.InitialDirectory = folder.Text;
             if (dialog.ShowDialog(this) == true) folder.Text = dialog.FolderName;
         };
         body.Children.Add(WithButton(folder, browseFolder));
         var output = new Grid(); output.ColumnDefinitions.Add(new()); output.ColumnDefinitions.Add(new() { Width = new GridLength(130) });
         var filename = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
-        filename.Children.Add(FieldLabel("Filename (optional)")); filename.Children.Add(name);
-        var suffix = new StackPanel(); suffix.Children.Add(FieldLabel("Extension (optional)")); suffix.Children.Add(extension);
+        filename.Children.Add(FieldLabel("파일 이름 (선택 사항)")); filename.Children.Add(name);
+        var suffix = new StackPanel(); suffix.Children.Add(FieldLabel("확장자 (선택 사항)")); suffix.Children.Add(extension);
         Grid.SetColumn(suffix, 1); output.Children.Add(filename); output.Children.Add(suffix); body.Children.Add(output);
-        body.Children.Add(Text(Batch ? "Each item uses its resolved title. Leave the extension blank for the recommended container." : "Leave both blank to use the resolved media title and the library's recommended extension. Existing files are never overwritten.", true));
+        body.Children.Add(Text(Batch ? "각 항목은 분석된 제목을 파일 이름으로 사용합니다. 확장자를 비워 두면 추천 컨테이너를 사용합니다." : "둘 다 비워 두면 분석된 미디어 제목과 라이브러리 추천 확장자를 사용합니다. 기존 파일은 덮어쓰지 않습니다.", true));
         var schedule = new StackPanel();
         foreach (var check in new[] { scheduledStart, limitedDuration })
         {
@@ -134,22 +134,22 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
         dateTextStyle.Setters.Add(new Setter(Control.BackgroundProperty, new System.Windows.DynamicResourceExtension("FlyleafME.RaisedSurfaceBrush")));
         dateTextStyle.Setters.Add(new Setter(TextBox.IsReadOnlyProperty, true));
         recordingDate.Resources[typeof(System.Windows.Controls.Primitives.DatePickerTextBox)] = dateTextStyle;
-        System.Windows.Automation.AutomationProperties.SetName(recordingDate, "Recording start date");
-        ConfigureNumber(startHour, 23, next.Hour, "Start hour");
-        ConfigureNumber(startMinute, 59, next.Minute, "Start minute");
-        ConfigureNumber(durationDays, 365, 0, "Recording days");
-        ConfigureNumber(durationHours, 23, 1, "Recording hours");
-        ConfigureNumber(durationMinutes, 59, 0, "Recording minutes");
-        ConfigureNumber(durationSeconds, 59, 0, "Recording seconds");
+        System.Windows.Automation.AutomationProperties.SetName(recordingDate, "녹화 시작 날짜");
+        ConfigureNumber(startHour, 23, next.Hour, "시작 시");
+        ConfigureNumber(startMinute, 59, next.Minute, "시작 분");
+        ConfigureNumber(durationDays, 365, 0, "녹화 일수");
+        ConfigureNumber(durationHours, 23, 1, "녹화 시간(시)");
+        ConfigureNumber(durationMinutes, 59, 0, "녹화 시간(분)");
+        ConfigureNumber(durationSeconds, 59, 0, "녹화 시간(초)");
         var startFields = new WrapPanel { IsEnabled = false };
-        startFields.Children.Add(NumberField("Date (local)", recordingDate));
-        startFields.Children.Add(NumberField("Hour", startHour));
-        startFields.Children.Add(NumberField("Minute", startMinute));
+        startFields.Children.Add(NumberField("날짜 (현지 시간)", recordingDate));
+        startFields.Children.Add(NumberField("시", startHour));
+        startFields.Children.Add(NumberField("분", startMinute));
         var durationFields = new WrapPanel { IsEnabled = false };
-        durationFields.Children.Add(NumberField("Days", durationDays));
-        durationFields.Children.Add(NumberField("Hours", durationHours));
-        durationFields.Children.Add(NumberField("Minutes", durationMinutes));
-        durationFields.Children.Add(NumberField("Seconds", durationSeconds));
+        durationFields.Children.Add(NumberField("일", durationDays));
+        durationFields.Children.Add(NumberField("시간", durationHours));
+        durationFields.Children.Add(NumberField("분", durationMinutes));
+        durationFields.Children.Add(NumberField("초", durationSeconds));
         schedule.Children.Add(scheduledStart); schedule.Children.Add(startFields);
         schedule.Children.Add(limitedDuration); schedule.Children.Add(durationFields);
         limitedDuration.Checked += (_, _) => durationFields.IsEnabled = true;
@@ -166,14 +166,14 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
             }
         };
         scheduledStart.Unchecked += (_, _) => startFields.IsEnabled = false;
-        schedule.Children.Add(Text("Scheduled recordings use a fixed time window. If a slot is busy, recording may start late. Pausing does not extend the window. Flyleaf must remain running.", true));
-        body.Children.Add(CollapsibleSection("Recording schedule (optional)", schedule));
+        schedule.Children.Add(Text("예약 녹화는 정해진 시간 범위 안에서만 진행됩니다. 다른 작업이 진행 중이면 늦게 시작될 수 있으며, 일시정지해도 범위가 늘어나지 않습니다. Su플레이어가 계속 실행 중이어야 합니다.", true));
+        body.Children.Add(CollapsibleSection("녹화 예약 (선택 사항)", schedule));
         var footer = new StackPanel { Margin = new Thickness(14, 6, 14, 12) };
         footer.Children.Add(error);
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-        cancel = Button("Cancel"); cancel.IsCancel = true;
-        add = Button("Add to downloads"); add.Margin = new Thickness(6, 0, 0, 0);
-        start = Button("Download now"); start.IsDefault = true; start.Margin = new Thickness(6, 0, 0, 0);
+        cancel = Button("취소"); cancel.IsCancel = true;
+        add = Button("다운로드 목록에 추가"); add.Margin = new Thickness(6, 0, 0, 0);
+        start = Button("지금 다운로드"); start.IsDefault = true; start.Margin = new Thickness(6, 0, 0, 0);
         start.SetResourceReference(StyleProperty, "FlyleafME.PrimaryButtonStyle");
         actions.Children.Add(cancel); actions.Children.Add(add); actions.Children.Add(start); footer.Children.Add(actions);
         add.Click += (_, _) => Accept(false); start.Click += (_, _) => Accept(true);
@@ -181,7 +181,7 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
         {
             bool scheduled = scheduledStart.IsChecked == true;
             add.Visibility = scheduled ? Visibility.Collapsed : Visibility.Visible;
-            start.Content = scheduled ? "Schedule recording" : Batch ? "Download all now" : "Download now";
+            start.Content = scheduled ? "녹화 예약" : Batch ? "모두 지금 다운로드" : "지금 다운로드";
         }
         scheduledStart.Checked += (_, _) => UpdateScheduleActions();
         scheduledStart.Unchecked += (_, _) => UpdateScheduleActions();
@@ -250,18 +250,18 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
             finally
             {
                 probe = null; advanced.Visibility = Visibility.Collapsed; resolved.Text = "";
-                inspect.Content = "Resolve streams…"; SetBusy(false);
+                inspect.Content = "스트림 분석…"; SetBusy(false);
             }
             return;
         }
-        if (Input.Length == 0) { error.Text = "Enter a media URL or file."; SetBusy(false); return; }
-        SetBusy(true); string url = Input; resolved.Text = "Resolving media…";
+        if (Input.Length == 0) { error.Text = "미디어 URL 또는 파일을 입력하세요."; SetBusy(false); return; }
+        SetBusy(true); string url = Input; resolved.Text = "미디어 분석 중…";
         try
         {
             probe = new Downloader(FlyleafDownloadManager.CreateConfig(config));
             FlyleafDownloadSelection.Check(await Task.Run(() => targets != null ? targets[0].Open(probe) : probe.Open(url)));
             RefreshStreams();
-            advanced.Visibility = Visibility.Visible; inspect.Content = "Change input / reset stream selection";
+            advanced.Visibility = Visibility.Visible; inspect.Content = "입력 변경 / 스트림 선택 초기화";
             UpdateResolved();
         }
         catch (Exception ex)
@@ -270,7 +270,7 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
             if (probe != null)
                 try { await Task.Run(probe.Dispose); }
                 catch (Exception closeError) { error.Text += " · " + closeError.Message; }
-            probe = null; advanced.Visibility = Visibility.Collapsed; inspect.Content = "Resolve streams…";
+            probe = null; advanced.Visibility = Visibility.Collapsed; inspect.Content = "스트림 분석…";
         }
         finally { SetBusy(false); }
     }
@@ -279,7 +279,7 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
     static void FillInputs(ComboBox box, IEnumerable<ExternalStream> streams, ExternalStream? current)
     {
         var choices = streams.Select(s => new InputChoice(s, FlyleafExternalChoice.Describe(s))).ToList();
-        if (current == null) choices.Insert(0, new InputChoice(null, choices.Count == 0 ? "No separate input" : "No external input selected"));
+        if (current == null) choices.Insert(0, new InputChoice(null, choices.Count == 0 ? "별도 입력 없음" : "외부 입력 선택 안 함"));
         box.ItemsSource = choices;
         box.SelectedItem = choices.FirstOrDefault(c => ReferenceEquals(c.Stream, current)) ?? choices.FirstOrDefault();
     }
@@ -289,14 +289,14 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
     static void FillTracks(ComboBox box, IEnumerable<StreamBase> streams, StreamBase? current)
     {
         var choices = streams.Select(s => new TrackChoice(s, FlyleafStreamChoice.Describe(s) +
-            (s is AudioStream ? (s.Demuxer.Type == MediaType.Audio ? " · External" : " · Embedded") : ""))).Prepend(new TrackChoice(null, "None")).ToArray();
+            (s is AudioStream ? (s.Demuxer.Type == MediaType.Audio ? " · 외부" : " · 내장") : ""))).Prepend(new TrackChoice(null, "없음")).ToArray();
         box.ItemsSource = choices;
         box.SelectedItem = choices.FirstOrDefault(c => ReferenceEquals(c.Stream, current)) ??
             choices.FirstOrDefault(c => c.Stream?.Enabled == true) ?? choices[0];
     }
     void RefreshStreams(StreamBase? previousVideo = null, StreamBase? previousAudio = null, bool keepVideo = false, bool keepAudio = false)
     {
-        var ctx = probe!.DecCtx; var item = ctx.Playlist.Selected ?? throw new InvalidOperationException("No media item was resolved.");
+        var ctx = probe!.DecCtx; var item = ctx.Playlist.Selected ?? throw new InvalidOperationException("분석된 미디어 항목이 없습니다.");
         updating = true;
         try
         {
@@ -376,7 +376,7 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
         error.Text = ex.Message;
         // A failed external open may invalidate its native streams; do not accept stale selections.
         try { await Task.Run(probe!.Dispose); } catch { }
-        probe = null; advanced.Visibility = Visibility.Collapsed; resolved.Text = ""; inspect.Content = "Resolve streams…";
+        probe = null; advanced.Visibility = Visibility.Collapsed; resolved.Text = ""; inspect.Content = "스트림 분석…";
     }
     void UpdateResolved()
     {
@@ -384,26 +384,26 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
         var ctx = probe.DecCtx;
         var video = Selected(videoStreams); var audio = Selected(audioStreams);
         string ext = video != null || audio?.Demuxer.Type == MediaType.Video ? ctx.VideoDemuxer.Extension : audio != null ? ctx.AudioDemuxer.Extension : "";
-        resolved.Text = ctx.Playlist.Selected.Title + $" · {(video == null ? 0 : 1)} video / {(audio == null ? 0 : 1)} audio selected" + (string.IsNullOrEmpty(ext) ? "" : " · Recommended extension: ." + ext);
+        resolved.Text = ctx.Playlist.Selected.Title + $" · 영상 {(video == null ? 0 : 1)}개 / 오디오 {(audio == null ? 0 : 1)}개 선택됨" + (string.IsNullOrEmpty(ext) ? "" : " · 추천 확장자: ." + ext);
     }
     DateTimeOffset? ReadRecordingStart()
     {
         if (scheduledStart.IsChecked != true) return null;
         if (recordingDate.SelectedDate is not { } date || startHour.SelectedIndex < 0 || startMinute.SelectedIndex < 0)
-            throw new ArgumentException("Choose a recording start date and time.");
+            throw new ArgumentException("녹화 시작 날짜와 시간을 선택하세요.");
         var local = date.Date.AddHours(startHour.SelectedIndex).AddMinutes(startMinute.SelectedIndex);
         if (TimeZoneInfo.Local.IsInvalidTime(local) || TimeZoneInfo.Local.IsAmbiguousTime(local))
-            throw new ArgumentException("Choose an unambiguous local start time outside the daylight-saving transition.");
+            throw new ArgumentException("일광 절약 시간 전환 구간을 피해 명확한 시작 시간을 선택하세요.");
         return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local)).ToUniversalTime();
     }
     TimeSpan? ReadRecordingDuration()
     {
         if (limitedDuration.IsChecked != true) return null;
         if (new[] { durationDays, durationHours, durationMinutes, durationSeconds }.Any(box => box.SelectedIndex < 0))
-            throw new ArgumentException("Choose a recording duration.");
+            throw new ArgumentException("녹화 시간을 선택하세요.");
         var duration = new TimeSpan(durationDays.SelectedIndex, durationHours.SelectedIndex, durationMinutes.SelectedIndex, durationSeconds.SelectedIndex);
         if (duration <= TimeSpan.Zero || duration > TimeSpan.FromDays(365))
-            throw new ArgumentException("Choose a recording duration greater than zero and at most 365 days.");
+            throw new ArgumentException("녹화 시간은 0보다 크고 365일 이하여야 합니다.");
         return duration;
     }
     void Accept(bool begin)
@@ -415,12 +415,12 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
             string? title = targets?[0].Title;
             if (Custom)
             {
-                if (probe == null) throw new ArgumentException("Resolve the input before selecting streams.");
+                if (probe == null) throw new ArgumentException("스트림을 선택하기 전에 입력을 분석하세요.");
                 var item = probe.DecCtx.Playlist.Selected;
                 var video = Selected(videoStreams); var selectedAudio = Selected(audioStreams);
                 var main = new[] { video, selectedAudio }.OfType<StreamBase>().Where(s => s.Demuxer.Type == MediaType.Video).Select(FlyleafStreamChoice.From).ToArray();
                 var audio = new[] { selectedAudio }.OfType<StreamBase>().Where(s => s.Demuxer.Type == MediaType.Audio).Select(FlyleafStreamChoice.From).ToArray();
-                if (main.Length + audio.Length == 0) throw new ArgumentException("Select at least one audio or video stream.");
+                if (main.Length + audio.Length == 0) throw new ArgumentException("오디오 또는 영상 스트림을 하나 이상 선택하세요.");
                 title = item.Title;
                 selection = new(title, item.Index, item.ExternalVideoStream != null ? FlyleafExternalChoice.From(item.ExternalVideoStream) : null,
                     item.ExternalAudioStream != null ? FlyleafExternalChoice.From(item.ExternalAudioStream) : null, main, audio);

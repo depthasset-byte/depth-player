@@ -130,8 +130,8 @@ internal static class Program
         ui.Subtitles.Bold = false; ui.OSD.FontSize = 20;
         Check(textNotifications == 2, "Nested text preferences do not notify their UI owner");
         Check(olderUI.Mouse.PanOnCtrlDrag == HostTargets.Surface && olderUI.Mouse.FullscreenOnDoubleClick == HostTargets.Both, "Older UI file changed gesture defaults");
-        Check(olderUI.Appearance.Theme == FlyleafTheme.Dark && olderUI.Appearance.Accent == FlyleafAccent.Firebrick,
-            "Omitted appearance values did not inherit Dark and Firebrick");
+        Check(olderUI.Appearance.Theme == FlyleafTheme.Dark && olderUI.Appearance.Accent == FlyleafAccent.Su,
+            "Omitted appearance values did not inherit Dark and Su");
         foreach (var mode in new[] { FlyleafTheme.Dark, FlyleafTheme.Light })
             Check(FlyleafThemeManager.GetAccentColor(mode, FlyleafAccent.Firebrick) == Color.FromRgb(178, 34, 34), "Firebrick changed from the requested #B22222");
         foreach (var accent in Enum.GetValues<FlyleafAccent>())
@@ -720,8 +720,8 @@ internal static class Program
         const string app = @"C:\Test Folder\Flyleaf.exe";
         const string moved = @"D:\Moved Folder\Flyleaf.exe";
         const string appKey = @"Software\RegisteredApplications";
-        const string types = @"Software\SuRGeoNix\Flyleaf\Capabilities\FileAssociations";
-        const string command = @"Software\Classes\Flyleaf.Media\shell\open\command";
+        const string types = @"Software\SuPlayer\Capabilities\FileAssociations";
+        const string command = @"Software\Classes\SuPlayer.Media\shell\open\command";
         const string openWith = @"Software\Classes\.mp4\OpenWithProgids";
         const string otherDefault = @"Software\Classes\.mp4";
         const string customOpenWith = @"Software\Classes\.m2p\OpenWithProgids";
@@ -742,7 +742,7 @@ internal static class Program
             }
 
             FileAssociations.ApplyRegistration(user, app, [".mp4", ".fpls", "M2P"]);
-            Check(Read(appKey, "Flyleaf") == @"Software\SuRGeoNix\Flyleaf\Capabilities" &&
+            Check(Read(appKey, "Su플레이어") == @"Software\SuPlayer\Capabilities" &&
                 Read(types, ".mp4") == FileAssociations.Handler && Read(types, ".fpls") == FileAssociations.Handler,
                 "Selected extensions did not register with Windows");
             using (var media = user.OpenSubKey(openWith))
@@ -760,7 +760,7 @@ internal static class Program
             Check(Read(types, ".mp4") == null && Read(command, "") == $"\"{moved}\" \"%1\"" &&
                 Read(otherDefault, "") == "Another.Player", "Reapplying associations disrupted other defaults or failed to update the executable");
             FileAssociations.ApplyRegistration(user, moved, []);
-            Check(Read(appKey, "Flyleaf") == null && Read(types, ".fpls") == null && Read(command, "") != null,
+            Check(Read(appKey, "Su플레이어") == null && Read(types, ".fpls") == null && Read(command, "") != null,
                 "Clearing registration broke the stable handler or left stale registrations");
         }
         finally { currentUser.DeleteSubKeyTree(scratch, throwOnMissingSubKey: false); }
@@ -1301,7 +1301,7 @@ internal static class Program
     static void CheckPlayerProfiles(System.Windows.Threading.Dispatcher dispatcher)
     {
         string directory = Path.Combine(Path.GetTempPath(), "Flyleaf-profile-checks-" + Guid.NewGuid().ToString("N"));
-        string path = Path.Combine(directory, "Flyleaf.Config.json");
+        string path = Path.Combine(directory, "SuPlayer.Config.json");
         Config Defaults()
         {
             var config = new Config();
@@ -1333,11 +1333,11 @@ internal static class Program
             var first = profiles.Open();
             var older = profiles.Open();
             var initialId = first.Id;
-            Check(first.Id == older.Id && profiles.Current.Profiles.Single().Name == "Default"
+            Check(first.Id == older.Id && profiles.Current.Profiles.Single().Name == "기본"
                 && !ReferenceEquals(first.Player, older.Player) && ReferenceEquals(first.Presentation, older.Presentation),
                 "Windows using the same profile must have independent players and shared presentation");
             Check(first.Presentation.Appearance.Theme == FlyleafTheme.Dark &&
-                first.Presentation.Appearance.Accent == FlyleafAccent.Firebrick,
+                first.Presentation.Appearance.Accent == FlyleafAccent.Su,
                 "The initial profile did not inherit the factory appearance");
             profiles.Observe(first);
             profiles.Observe(older);
@@ -1471,15 +1471,15 @@ internal static class Program
 
             var legacyApp = new Flyleaf.AppConfig();
             legacyApp.Window.Width = 1234;
-            File.WriteAllText(Path.Combine(directory, "Flyleaf.AppConfig.json"), legacyApp.Serialize());
+            File.WriteAllText(Path.Combine(directory, "SuPlayer.AppConfig.json"), legacyApp.Serialize());
             var legacyUI = new FlyleafUIConfig();
             legacyUI.Subtitles.FontSize = 43;
-            File.WriteAllText(Path.Combine(directory, "Flyleaf.UIConfig.json"), FlyleafUIConfigSerializer.Serialize(legacyUI));
+            File.WriteAllText(Path.Combine(directory, "SuPlayer.UIConfig.json"), FlyleafUIConfigSerializer.Serialize(legacyUI));
             var legacyPlayer = Defaults();
             legacyPlayer.Playback.SeekOffset = 777;
             var legacy = new Flyleaf.PlayerProfiles.LegacyDocument(1, cinemaId,
                 [new(cinemaId, "Default", System.Text.Json.Nodes.JsonNode.Parse(legacyPlayer.Serialize())!.AsObject())]);
-            File.WriteAllText(Path.Combine(directory, "Flyleaf.PlayerProfiles.json"), System.Text.Json.JsonSerializer.Serialize(legacy));
+            File.WriteAllText(Path.Combine(directory, "SuPlayer.PlayerProfiles.json"), System.Text.Json.JsonSerializer.Serialize(legacy));
             var imported = Load();
             var importedSession = imported.Profiles.Open();
             Check(imported.LoadError == null && importedSession.Id == cinemaId && importedSession.Player.Playback.SeekOffset == 777

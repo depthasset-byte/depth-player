@@ -8,7 +8,7 @@ namespace Flyleaf.Controls.WPF;
 
 internal sealed class FlyleafLanguageEntry : Grid
 {
-    internal TextBox Input { get; } = new() { MinWidth = 170, MaxWidth = 300, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Search by language name, native name or ISO code" };
+    internal TextBox Input { get; } = new() { MinWidth = 170, MaxWidth = 300, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "언어 이름, 현지 이름 또는 ISO 코드로 검색" };
     readonly ListBox matches = new() { DisplayMemberPath = nameof(FlyleafLanguageChoice.DisplayName), BorderThickness = new Thickness(0), MaxHeight = 250, IsTabStop = false };
     readonly Popup popup;
     readonly Func<IEnumerable<Language>> selected;

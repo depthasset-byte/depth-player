@@ -197,10 +197,10 @@ public class AppConfig : NotifyPropertyChanged
     public static AppConfig Deserialize(string json)
     {
         var document = JsonSerializer.Deserialize<Document>(json, options)
-            ?? throw new JsonException("Application configuration must be an object.");
+            ?? throw new JsonException("프로그램 설정은 객체여야 합니다.");
         if (document.SchemaVersion != 1)
-            throw new JsonException($"Unsupported application configuration version: {document.SchemaVersion}.");
-        return document.AppConfig ?? throw new JsonException("AppConfig is required.");
+            throw new JsonException($"지원하지 않는 프로그램 설정 버전입니다: {document.SchemaVersion}.");
+        return document.AppConfig ?? throw new JsonException("AppConfig 항목이 필요합니다.");
     }
 
     public sealed class Document

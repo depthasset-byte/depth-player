@@ -45,17 +45,17 @@ public sealed class FlyleafDownloadJob : NotifyPropertyChanged
     {
         get
         {
-            if (State == FlyleafDownloadState.Failed) return "Failed · " + Error;
+            if (State == FlyleafDownloadState.Failed) return "실패 · " + Error;
             if (State == FlyleafDownloadState.Queued && StartAt is { } scheduled)
-                return (Scheduled ? (scheduled > DateTimeOffset.UtcNow ? "Scheduled" : "Waiting for download slot") : "Queued") + " · " + scheduled.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") +
+                return (Scheduled ? (scheduled > DateTimeOffset.UtcNow ? "예약됨" : "다운로드 슬롯 대기 중") : "대기 중") + " · " + scheduled.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") +
                     (RecordUntil is { } until ? " – " + until.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "");
-            if (State is FlyleafDownloadState.Queued or FlyleafDownloadState.Opening) return State.ToString();
+            if (State is FlyleafDownloadState.Queued or FlyleafDownloadState.Opening) return StateText(State);
             var time = FormatTime(curTime) + (duration > 0 ? " / " + FormatTime(duration) : "") +
-                (RecordingDuration.HasValue ? $" · {Percentage:0.0}% of recording window" : duration > 0 ? $" · {Percentage:0.0}%" : "");
-            return $"{State} · {time} · {size / 1048576.0:0.0} MiB" +
+                (RecordingDuration.HasValue ? $" · 녹화 구간의 {Percentage:0.0}%" : duration > 0 ? $" · {Percentage:0.0}%" : "");
+            return $"{StateText(State)} · {time} · {size / 1048576.0:0.0} MiB" +
                 (State == FlyleafDownloadState.Downloading ? $" · {rate / 1048576.0:0.0} MiB/s" : "") +
-                (!Terminal && RecordingDuration.HasValue && RecordUntil is { } end ? $" · Ends {end.ToLocalTime():yyyy-MM-dd HH:mm:ss}" : "") +
-                (packetWriteErrors > 0 ? $" · {packetWriteErrors} packet write error(s)" : "") +
+                (!Terminal && RecordingDuration.HasValue && RecordUntil is { } end ? $" · 종료 {end.ToLocalTime():yyyy-MM-dd HH:mm:ss}" : "") +
+                (packetWriteErrors > 0 ? $" · 패킷 쓰기 오류 {packetWriteErrors}개" : "") +
                 (Error.Length > 0 ? " · " + Error : "");
         }
     }
@@ -75,6 +75,20 @@ public sealed class FlyleafDownloadJob : NotifyPropertyChanged
         Raise(nameof(Detail)); Raise(nameof(IsIndeterminate));
     }
     internal void RefreshSchedule() => Raise(nameof(Detail));
+    static string StateText(FlyleafDownloadState state) => state switch
+    {
+        FlyleafDownloadState.Queued => "대기 중",
+        FlyleafDownloadState.Opening => "여는 중",
+        FlyleafDownloadState.Downloading => "다운로드 중",
+        FlyleafDownloadState.Pausing => "일시정지 중",
+        FlyleafDownloadState.Paused => "일시정지됨",
+        FlyleafDownloadState.Resuming => "재개 중",
+        FlyleafDownloadState.Stopping => "정지 중",
+        FlyleafDownloadState.Completed => "완료",
+        FlyleafDownloadState.Stopped => "정지됨",
+        FlyleafDownloadState.Failed => "실패",
+        _ => state.ToString()
+    };
     static string FormatTime(long ticks)
     {
         var t = TimeSpan.FromTicks(Math.Max(0, ticks));
@@ -106,7 +120,7 @@ public sealed class FlyleafDownloadManager : NotifyPropertyChanged
     }
     public bool HasPending => jobs.Any(j => !j.Terminal);
     public bool CanAdd => !shuttingDown;
-    public string Summary => $"{jobs.Count} downloads · {jobs.Count(j => j.Scheduled && !j.Terminal && j.State != FlyleafDownloadState.Queued)} active (including paused) · {jobs.Count(j => j.State == FlyleafDownloadState.Queued)} queued";
+    public string Summary => $"다운로드 {jobs.Count}개 · 진행 중 {jobs.Count(j => j.Scheduled && !j.Terminal && j.State != FlyleafDownloadState.Queued)}개 (일시정지 포함) · 대기 중 {jobs.Count(j => j.State == FlyleafDownloadState.Queued)}개";
 
     public FlyleafDownloadManager()
     {
@@ -143,14 +157,14 @@ public sealed class FlyleafDownloadManager : NotifyPropertyChanged
     {
         dispatcher.VerifyAccess();
         output = Path.GetFullPath(output);
-        if (string.IsNullOrWhiteSpace(Path.GetExtension(output))) throw new ArgumentException("Specify an output file extension.");
+        if (string.IsNullOrWhiteSpace(Path.GetExtension(output))) throw new ArgumentException("출력 파일 확장자를 지정하세요.");
         return Add(new(input, Path.GetDirectoryName(output)!, Path.GetFileNameWithoutExtension(output), Path.GetExtension(output).TrimStart('.')), source, start);
     }
 
     internal FlyleafDownloadJob Add(FlyleafDownloadRequest request, Config? source = null, bool start = true)
     {
         dispatcher.VerifyAccess();
-        if (shuttingDown) throw new InvalidOperationException("Downloads are shutting down.");
+        if (shuttingDown) throw new InvalidOperationException("다운로드를 종료하는 중입니다.");
         request = request.Validate();
         if (request.Name != null && request.Extension != null)
         {
@@ -158,7 +172,7 @@ public sealed class FlyleafDownloadManager : NotifyPropertyChanged
             if (File.Exists(output) || Directory.Exists(output) || jobs.Any(j => !j.Terminal &&
                 (StringComparer.OrdinalIgnoreCase.Equals(j.OutputPath, output) ||
                  j.Request.Name != null && j.Request.Extension != null && StringComparer.OrdinalIgnoreCase.Equals(Path.Combine(j.Folder, j.Request.Name + "." + j.Request.Extension), output))))
-                throw new IOException("The output file already exists or is reserved by another download.");
+                throw new IOException("출력 파일이 이미 있거나 다른 다운로드가 사용 중입니다.");
         }
         var job = new FlyleafDownloadJob(request, CreateConfig(source));
         jobs.Add(job);
@@ -281,7 +295,7 @@ public sealed class FlyleafDownloadManager : NotifyPropertyChanged
         // Expired windows are never started. Give due recordings priority over ordinary queued downloads.
         foreach (var job in jobs.Where(j => j.State == FlyleafDownloadState.Queued && j.Scheduled && j.RecordUntil is { } end && now >= end).ToArray())
         {
-            job.Error = "The recording window ended before a download slot became available.";
+            job.Error = "다운로드 슬롯이 나기 전에 녹화 구간이 끝났습니다.";
             job.FinishedAt = now; job.State = FlyleafDownloadState.Failed; job.Finished.TrySetResult(); changed = true;
         }
         foreach (var job in jobs.Where(j => j.State == FlyleafDownloadState.Queued && j.Scheduled && (!j.StartAt.HasValue || j.StartAt.Value <= now))
@@ -299,7 +313,7 @@ public sealed class FlyleafDownloadManager : NotifyPropertyChanged
         if (!job.StopRequested && job.RecordUntil is { } end && DateTimeOffset.UtcNow >= end)
             job.StopRequested = job.RecordingLimitReached = true;
         outcome = job.RecordingLimitReached ? FlyleafDownloadState.Failed : FlyleafDownloadState.Stopped;
-        if (job.RecordingLimitReached) job.Error = "The recording window ended before the input could be opened.";
+        if (job.RecordingLimitReached) job.Error = "입력을 열기 전에 녹화 구간이 끝났습니다.";
         return job.StopRequested;
     }
     async Task RunAsync(FlyleafDownloadJob job)

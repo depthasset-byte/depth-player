@@ -16,7 +16,7 @@ public partial class MainWindow
     static readonly HttpClient playlistHttp = new() { Timeout = TimeSpan.FromSeconds(30) };
     readonly CancellationTokenSource playlistLifetime = new();
     string? playlistPath;
-    string playlistName = "New queue";
+    string playlistName = "새 재생목록";
     long savedQueueRevision;
     bool playlistOperation, playlistDisposed, allowPlaylistClose, closeAfterPlaylistOperation;
     bool playlistClosePromptQueued;
@@ -113,7 +113,7 @@ public partial class MainWindow
     }
     void UpdatePlaylistStatus()
     {
-        if (!playlistDisposed) MediaElement.PlaylistStatus = playlistName + (PlaylistDirty ? " *" : "") + (playlistOperation ? " — working…" : "");
+        if (!playlistDisposed) MediaElement.PlaylistStatus = playlistName + (PlaylistDirty ? " *" : "") + (playlistOperation ? " — 작업 중…" : "");
     }
     static Uri PlaylistUri(string input) => Uri.TryCreate(input, UriKind.Absolute, out var uri) ? uri : new Uri(Path.GetFullPath(input));
     static string PlaylistExtension(string input)
@@ -167,7 +167,7 @@ public partial class MainWindow
         if (inputs.Length == 1 && Utils.ExtensionsSubtitles.Contains(Utils.GetUrlExtention(inputs[0])))
         {
             if (Player.Video.IsOpened) MediaElement.OpenInput(inputs[0]);
-            else MessageBox.Show(this, "Open a video before adding subtitles.", "Subtitles", MessageBoxButton.OK, MessageBoxImage.Information);
+            else MessageBox.Show(this, "자막을 추가하려면 먼저 영상을 여세요.", "자막", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -196,12 +196,12 @@ public partial class MainWindow
             {
                 case FlyleafPlaylistAction.New:
                     if (!await ConfirmPlaylistReplacement()) return;
-                    MediaElement.Queue.Clear(); playlistPath = null; playlistName = "New queue";
+                    MediaElement.Queue.Clear(); playlistPath = null; playlistName = "새 재생목록";
                     savedQueueRevision = MediaElement.Queue.Revision;
                     break;
                 case FlyleafPlaylistAction.Open:
                 case FlyleafPlaylistAction.Add:
-                    var dialog = new OpenFileDialog { Title = append ? "Add files" : "Open files", Filter = "All supported inputs|*.*", Multiselect = true };
+                    var dialog = new OpenFileDialog { Title = append ? "파일 추가" : "파일 열기", Filter = "지원하는 모든 입력|*.*", Multiselect = true };
                     if (dialog.ShowDialog(this) == true)
                     {
                         var inputs = GetQueueMediaFiles(dialog.FileNames);
@@ -218,7 +218,7 @@ public partial class MainWindow
                     break;
                 case FlyleafPlaylistAction.OpenUrl:
                 case FlyleafPlaylistAction.AddUrl:
-                    var input = MediaElement.PromptForInput(append ? "Add URL" : "Open URL", "Media or playlist URL", append ? "Add" : "Open");
+                    var input = MediaElement.PromptForInput(append ? "주소 추가" : "주소 열기", "미디어 또는 재생목록 주소", append ? "추가" : "열기");
                     if (!string.IsNullOrWhiteSpace(input) && !Utils.ExtensionsSubtitles.Contains(Utils.GetUrlExtention(input)))
                     {
                         if (append) await AddQueueInputs([input]);
@@ -254,7 +254,7 @@ public partial class MainWindow
         if (!append)
         {
             if (!await ConfirmPlaylistReplacement() || playlistDisposed) return;
-            MediaElement.Queue.Clear(); playlistPath = null; playlistName = "Queue";
+            MediaElement.Queue.Clear(); playlistPath = null; playlistName = "재생목록";
             savedQueueRevision = MediaElement.Queue.Revision;
             UpdatePlaylistStatus();
         }
@@ -265,28 +265,28 @@ public partial class MainWindow
         if (location.IsFile) text = await PlaylistDocumentFiles.ReadTextAsync(location.LocalPath, playlistLifetime.Token);
         else
         {
-            if (location.Scheme is not ("http" or "https")) throw new FormatException("Playlist documents can be loaded from a local file or HTTP/HTTPS URL.");
+            if (location.Scheme is not ("http" or "https")) throw new FormatException("재생목록 문서는 로컬 파일이나 HTTP/HTTPS 주소에서만 불러올 수 있습니다.");
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(playlistLifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(30));
             try
             {
                 using var response = await playlistHttp.GetAsync(location, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
                 response.EnsureSuccessStatusCode();
-                if (response.Content.Headers.ContentType?.MediaType == "text/html") throw new FormatException("The URL returned a web page instead of a playlist.");
+                if (response.Content.Headers.ContentType?.MediaType == "text/html") throw new FormatException("주소가 재생목록이 아닌 웹 페이지를 반환했습니다.");
                 if (response.Content.Headers.ContentLength > PlaylistDocumentFiles.MaximumDocumentBytes) throw PlaylistDocumentFiles.TooLarge();
                 Encoding? declaredEncoding = null;
                 var charset = response.Content.Headers.ContentType?.CharSet?.Trim('"');
                 if (!string.IsNullOrWhiteSpace(charset))
                 {
                     try { declaredEncoding = CodePagesEncodingProvider.Instance.GetEncoding(charset) ?? Encoding.GetEncoding(charset); }
-                    catch (ArgumentException ex) { throw new FormatException("Unsupported playlist text encoding: " + charset, ex); }
+                    catch (ArgumentException ex) { throw new FormatException("지원하지 않는 재생목록 텍스트 인코딩입니다: " + charset, ex); }
                 }
                 await using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
                 text = await PlaylistDocumentFiles.ReadTextAsync(stream, deadline.Token, declaredEncoding);
                 baseUri = response.RequestMessage?.RequestUri ?? location;
             }
             catch (OperationCanceledException) when (!playlistLifetime.IsCancellationRequested)
-            { throw new TimeoutException("Playlist download exceeded 30 seconds."); }
+            { throw new TimeoutException("재생목록 다운로드가 30초를 넘었습니다."); }
         }
         if (playlistDisposed) return;
         playlistStage = "Parsing playlist document";
@@ -295,7 +295,7 @@ public partial class MainWindow
         if (!FlyleafPlaylistSerializer.IsSupportedExtension(extension))
         {
             var start = text.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
-            if (start.StartsWith('<')) throw new FormatException("This document looks like a web page instead of a playlist.");
+            if (start.StartsWith('<')) throw new FormatException("이 문서는 재생목록이 아니라 웹 페이지로 보입니다.");
             extension = start.StartsWith('{') ? FlyleafPlaylistSerializer.NativeExtension : start.StartsWith("[playlist]", StringComparison.OrdinalIgnoreCase) ? ".pls" : ".m3u";
         }
         var hls = extension is ".m3u" or ".m3u8" && FlyleafPlaylistSerializer.IsHls(text);
@@ -308,7 +308,7 @@ public partial class MainWindow
         {
             playlistName = extension == FlyleafPlaylistSerializer.NativeExtension && !string.IsNullOrWhiteSpace(document.Title)
                 ? document.Title : Path.GetFileNameWithoutExtension(location.AbsolutePath);
-            if (string.IsNullOrWhiteSpace(playlistName)) playlistName = "Imported playlist";
+            if (string.IsNullOrWhiteSpace(playlistName)) playlistName = "가져온 재생목록";
             playlistPath = extension == FlyleafPlaylistSerializer.NativeExtension && location.IsFile ? location.LocalPath : null;
             savedQueueRevision = MediaElement.Queue.Revision;
         }
@@ -326,7 +326,7 @@ public partial class MainWindow
         if (folders == null)
         {
             playlistStage = "Choosing a folder";
-            var picker = new OpenFolderDialog { Title = append ? "Add folder to queue" : "Open folder" };
+            var picker = new OpenFolderDialog { Title = append ? "재생목록에 폴더 추가" : "폴더 열기" };
             if (picker.ShowDialog(this) != true) return;
             folders = [picker.FolderName];
         }
@@ -380,7 +380,7 @@ public partial class MainWindow
             if (append) PlayFirstAddedQueueItem(wasEmpty);
             else
             {
-                playlistPath = null; playlistName = "Queue";
+                playlistPath = null; playlistName = "재생목록";
                 savedQueueRevision = MediaElement.Queue.Revision;
                 UpdatePlaylistStatus();
                 if (MediaElement.Queue.Sources.FirstOrDefault() is { } first)
@@ -389,11 +389,11 @@ public partial class MainWindow
         }
 
         if (mediaFolders.Length == 0) return;
-        string message = paths.Length == 0 ? "No matching media found" : $"{(append ? "Added" : "Opened")} {paths.Length:N0} {(append ? "in the queue" : "items")}";
+        string message = paths.Length == 0 ? "일치하는 미디어가 없습니다" : append ? $"재생목록에 {paths.Length:N0}개 추가함" : $"{paths.Length:N0}개 항목 열림";
         if (paths.Length > 0 && scans.Values.Any(scan => scan.UsedNameFallback))
-            message += " · Windows name sorting used where Explorer view order was unavailable";
+            message += " · 탐색기 표시 순서를 알 수 없는 곳은 Windows 이름순으로 정렬함";
         int skipped = scans.Values.Sum(scan => scan.SkippedFolders);
-        if (skipped > 0) message += $" · Skipped folders: {skipped:N0}";
+        if (skipped > 0) message += $" · 건너뛴 폴더: {skipped:N0}개";
         MediaElement.ShowOSD(message);
     }
 
@@ -433,7 +433,7 @@ public partial class MainWindow
         inputs = inputs.Select(input => FlyleafDiscInput.FromFolder(input) ?? input).ToArray();
         if (inputs.Count == 1 && IsPlaylistInput(inputs[0])) { await LoadPlaylist(inputs[0], false); return; }
         if (!await ConfirmPlaylistReplacement() || playlistDisposed) return;
-        MediaElement.Queue.Clear(); playlistPath = null; playlistName = "Queue";
+        MediaElement.Queue.Clear(); playlistPath = null; playlistName = "재생목록";
         savedQueueRevision = MediaElement.Queue.Revision;
         await AppendQueueInputs(inputs);
         if (playlistDisposed) return;
@@ -448,13 +448,13 @@ public partial class MainWindow
         if (path == null)
         {
             playlistStage = "Choosing playlist save path";
-            var dialog = new SaveFileDialog { Title = "Save Su플레이어 playlist", Filter = "Su플레이어 playlist|*.fpls", DefaultExt = FlyleafPlaylistSerializer.NativeExtension, FileName = Utils.GetValidFileName(playlistName) };
+            var dialog = new SaveFileDialog { Title = "Su플레이어 재생목록 저장", Filter = "Su플레이어 재생목록|*.fpls", DefaultExt = FlyleafPlaylistSerializer.NativeExtension, FileName = Utils.GetValidFileName(playlistName) };
             if (dialog.ShowDialog(this) != true) return false;
             path = dialog.FileName;
         }
         var name = Path.GetFileNameWithoutExtension(path);
         playlistStage = "Serializing native playlist";
-        if (!string.Equals(Path.GetExtension(path), FlyleafPlaylistSerializer.NativeExtension, StringComparison.OrdinalIgnoreCase)) throw new FormatException("Save native playlists with the .fpls extension.");
+        if (!string.Equals(Path.GetExtension(path), FlyleafPlaylistSerializer.NativeExtension, StringComparison.OrdinalIgnoreCase)) throw new FormatException("Su플레이어 재생목록은 .fpls 확장자로 저장하세요.");
         var document = CapturePlaylist(name); var revision = MediaElement.Queue.Revision;
         await WritePlaylistFile(path, FlyleafPlaylistSerializer.Write(document));
         if (playlistDisposed) return false;
@@ -463,11 +463,11 @@ public partial class MainWindow
     async Task ExportPlaylist()
     {
         playlistStage = "Choosing playlist export path";
-        var dialog = new SaveFileDialog { Title = "Export M3U playlist", Filter = "UTF-8 M3U8 playlist|*.m3u8|M3U playlist|*.m3u", DefaultExt = ".m3u8", FileName = Utils.GetValidFileName(playlistName) };
+        var dialog = new SaveFileDialog { Title = "M3U 재생목록 내보내기", Filter = "UTF-8 M3U8 재생목록|*.m3u8|M3U 재생목록|*.m3u", DefaultExt = ".m3u8", FileName = Utils.GetValidFileName(playlistName) };
         if (dialog.ShowDialog(this) != true) return;
         playlistStage = "Serializing M3U playlist";
         var text = FlyleafPlaylistSerializer.WriteM3U(CapturePlaylist(playlistName));
-        if (Path.GetExtension(dialog.FileName).ToLowerInvariant() is not (".m3u" or ".m3u8")) throw new FormatException("Export to an .m3u or .m3u8 file.");
+        if (Path.GetExtension(dialog.FileName).ToLowerInvariant() is not (".m3u" or ".m3u8")) throw new FormatException(".m3u 또는 .m3u8 파일로 내보내세요.");
         await WritePlaylistFile(dialog.FileName, text);
     }
     async Task WritePlaylistFile(string path, string text)
@@ -486,7 +486,7 @@ public partial class MainWindow
     {
         if (!ShouldConfirmPlaylistChanges) return true;
         playlistStage = "Confirming unsaved playlist changes";
-        var decision = MessageBox.Show(this, playlistPath != null ? "Save changes to the current playlist?" : "Save the current queue as a playlist?", "Playlist changes", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        var decision = MessageBox.Show(this, playlistPath != null ? "현재 재생목록의 변경 사항을 저장할까요?" : "현재 재생목록을 파일로 저장할까요?", "재생목록 변경", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (decision == MessageBoxResult.Cancel) return false;
         if (decision == MessageBoxResult.No) return true;
         return await SavePlaylist(false) && !PlaylistDirty;

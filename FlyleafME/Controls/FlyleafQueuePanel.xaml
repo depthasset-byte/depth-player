@@ -66,52 +66,52 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <WrapPanel x:Name="ToolbarHost" Margin="0,0,0,4" SizeChanged="Toolbar_SizeChanged">
             <StackPanel x:Name="QueueTools" Orientation="Horizontal" Margin="0,0,0,4">
-                <Button x:Name="QueueButton" AutomationProperties.Name="Queue actions" Click="Queue_Click" Style="{StaticResource QueueMenuButton}">
+                <Button x:Name="QueueButton" AutomationProperties.Name="재생목록 동작" Click="Queue_Click" Style="{StaticResource QueueMenuButton}">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Queue"/>
+                        <TextBlock Text="재생목록"/>
                         <Path Style="{StaticResource QueueMenuChevron}"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="AddButton" AutomationProperties.Name="Add to queue" Click="Add_Click" Style="{StaticResource QueueMenuButton}">
+                <Button x:Name="AddButton" AutomationProperties.Name="재생목록에 추가" Click="Add_Click" Style="{StaticResource QueueMenuButton}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                        <TextBlock Text="Add"/>
+                        <TextBlock Text="추가"/>
                         <Path Style="{StaticResource QueueMenuChevron}"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="RemoveSelection" Content="&#xE74D;" ToolTip="Remove selected entries (Delete)" IsEnabled="False" Style="{StaticResource QueueIcon}" Click="Remove_Click"/>
+                <Button x:Name="RemoveSelection" Content="&#xE74D;" ToolTip="선택 항목 제거 (Delete)" IsEnabled="False" Style="{StaticResource QueueIcon}" Click="Remove_Click"/>
                 <Border x:Name="ToolbarDivider" Width="1" Height="18" Margin="4,0,6,0" VerticalAlignment="Center"
                         Background="{DynamicResource FlyleafME.BorderBrush}" SnapsToDevicePixels="True"/>
             </StackPanel>
             <StackPanel x:Name="PlaybackTools" Orientation="Horizontal" Margin="0,0,0,4">
-                <Button x:Name="SortQueueButton" ToolTip="Sort queue" IsEnabled="False" Style="{StaticResource QueueIcon}" Click="Sort_Click">
+                <Button x:Name="SortQueueButton" ToolTip="재생목록 정렬" IsEnabled="False" Style="{StaticResource QueueIcon}" Click="Sort_Click">
                     <Viewbox Width="16" Height="16">
                         <Path Stroke="{DynamicResource FlyleafME.TextBrush}" StrokeThickness="1.4"
                               StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                               Data="M 4,14 L 4,2 M 1,5 L 4,2 L 7,5 M 12,2 L 12,14 M 9,11 L 12,14 L 15,11"/>
                     </Viewbox>
                 </Button>
-                <Button Content="&#xE8B1;" ToolTip="Shuffle queue" Style="{StaticResource QueueIcon}" Click="Shuffle_Click"/>
+                <Button Content="&#xE8B1;" ToolTip="재생목록 무작위 섞기" Style="{StaticResource QueueIcon}" Click="Shuffle_Click"/>
                 <ToggleButton x:Name="AutoAdvanceToggle" Margin="0,0,3,0"
                               IsChecked="{Binding AutoAdvance, Mode=TwoWay}" Style="{StaticResource FlyleafME.AutoNextToggleStyle}"/>
-                <ToggleButton x:Name="RepeatToggle" Content="&#xE8EE;" ToolTip="Repeat queue" IsChecked="{Binding Repeat, Mode=TwoWay}" Style="{StaticResource QueueToggle}"/>
+                <ToggleButton x:Name="RepeatToggle" Content="&#xE8EE;" ToolTip="재생목록 반복" IsChecked="{Binding Repeat, Mode=TwoWay}" Style="{StaticResource QueueToggle}"/>
             </StackPanel>
         </WrapPanel>
         <Grid Grid.Row="1" Margin="0,0,0,6">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Grid>
                 <TextBox x:Name="SearchBox" Style="{StaticResource FlyleafME.InputStyle}" Padding="27,5,8,5"
-                         VerticalContentAlignment="Center" AutomationProperties.Name="Search queue" ToolTip="Search titles, paths and URLs"/>
+                         VerticalContentAlignment="Center" AutomationProperties.Name="재생목록 검색" ToolTip="제목, 경로, URL 검색"/>
                 <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="9,0,0,0" VerticalAlignment="Center"
                            HorizontalAlignment="Left" Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}" IsHitTestVisible="False"/>
-                <TextBlock Text="Search queue…" Margin="27,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                <TextBlock Text="재생목록 검색…" Margin="27,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}" IsHitTestVisible="False">
                     <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
                     </Style></TextBlock.Style>
                 </TextBlock>
             </Grid>
-            <Button Grid.Column="1" Content="&#xE711;" ToolTip="Clear search" Click="ClearSearch_Click">
+            <Button Grid.Column="1" Content="&#xE711;" ToolTip="검색 지우기" Click="ClearSearch_Click">
                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QueueIcon}"><Setter Property="Margin" Value="4,0,0,0"/>
                     <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="IsEnabled" Value="False"/></DataTrigger></Style.Triggers>
                 </Style></Button.Style>
@@ -144,7 +144,7 @@
                 </ControlTemplate></Setter.Value></Setter>
             </Style></ListBox.ItemContainerStyle>
         </ListBox>
-        <TextBlock x:Name="NoSearchResults" Grid.Row="2" Text="No matching items" Visibility="Collapsed" IsHitTestVisible="False"
+        <TextBlock x:Name="NoSearchResults" Grid.Row="2" Text="일치하는 항목 없음" Visibility="Collapsed" IsHitTestVisible="False"
                    HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}"/>
         <Grid Grid.Row="3" Margin="3,8,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

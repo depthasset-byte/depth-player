@@ -1,4 +1,4 @@
-﻿# Su플레이어 (SuPlayer)
+﻿# <img src="Images/SuPlayer_TitleBar_128.png" width="32"> Su플레이어 (SuPlayer)
 
 > [SuRGeoNix/Flyleaf](https://github.com/SuRGeoNix/Flyleaf)를 포크해서 고쳐 쓰는 개인용 플레이어입니다.
 > 플레이어 앱(`Flyleaf/` 폴더)은 `SuPlayer.exe` / "Su플레이어"로 이름을 바꿨고, 엔진 라이브러리(FlyleafLib, FlyleafME)는 원본 이름 그대로 둡니다.

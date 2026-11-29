@@ -19,14 +19,14 @@ public sealed class FlyleafAudioPanel : StackPanel
         new PropertyMetadata(null, (d, _) => { if (((FlyleafAudioPanel)d).IsLoaded) ((FlyleafAudioPanel)d).Attach(); }));
     public FlyleafPanelContext? Context { get => (FlyleafPanelContext?)GetValue(ContextProperty); set => SetValue(ContextProperty, value); }
 
-    readonly CheckBox enabled = new() { Content = "Enable audio" };
-    readonly CheckBox mute = new() { Content = "Mute" };
-    readonly Button capture = Button("Choose capture device  ▾");
-    readonly Button track = Button("No audio track");
-    readonly Button device = Button("Default output");
-    readonly Button load = Button("Load audio file…");
+    readonly CheckBox enabled = new() { Content = "오디오 사용" };
+    readonly CheckBox mute = new() { Content = "음소거" };
+    readonly Button capture = Button("캡처 장치 선택  ▾");
+    readonly Button track = Button("오디오 트랙 없음");
+    readonly Button device = Button("기본 출력");
+    readonly Button load = Button("오디오 파일 불러오기…");
     readonly Slider volume = new() { Minimum = 0, TickFrequency = 1, IsSnapToTickEnabled = true, Margin = new Thickness(0, 10, 0, 8) };
-    readonly TextBlock details = Text("Open media to choose an audio track.", true);
+    readonly TextBlock details = Text("미디어를 열면 오디오 트랙을 선택할 수 있습니다.", true);
     readonly TextBlock feedback = Text("", true);
     readonly Border synchronization;
     readonly Action refreshDelay;
@@ -43,10 +43,10 @@ public sealed class FlyleafAudioPanel : StackPanel
         volume.Focusable = true;
         Children.Add(enabled);
         load.Margin = new Thickness(0, 10, 0, 0);
-        Children.Add(Section("Track", track, details, load, feedback));
-        Children.Add(Section("Capture input", capture));
-        Children.Add(Section("Output", device));
-        (synchronization, refreshDelay) = DelaySection("audio", () => player?.Audio.Delay ?? 0,
+        Children.Add(Section("트랙", track, details, load, feedback));
+        Children.Add(Section("캡처 입력", capture));
+        Children.Add(Section("출력", device));
+        (synchronization, refreshDelay) = DelaySection("오디오", () => player?.Audio.Delay ?? 0,
             ticks => { if (player != null) player.Audio.Delay = ticks; },
             () => player?.Audio.DelayRemove(), () => player?.Audio.DelayAdd());
         Children.Add(synchronization);
@@ -57,7 +57,7 @@ public sealed class FlyleafAudioPanel : StackPanel
         DockPanel.SetDock(level, Dock.Right);
         volumeHeader.Children.Add(level);
         volumeHeader.Children.Add(mute);
-        Children.Add(Section("Volume", volumeHeader, volume));
+        Children.Add(Section("볼륨", volumeHeader, volume));
 
         track.Click += (_, _) => ShowTracks();
         capture.Click += (_, _) => ShowCaptureDevices();
@@ -164,14 +164,14 @@ public sealed class FlyleafAudioPanel : StackPanel
         capture.IsEnabled = available && Context?.MediaElement != null;
         track.IsEnabled = available && (player!.Audio.Streams.Count > 0 || player.Playlist.Selected?.ExternalAudioStreams.Count > 0);
         synchronization.IsEnabled = available && player!.Audio.IsOpened;
-        device.Content = available ? player!.Audio.Device?.Name ?? "Default output" : "No player";
+        device.Content = available ? player!.Audio.Device?.Name ?? "기본 출력" : "플레이어 없음";
         var external = available ? player!.Playlist.Selected?.ExternalAudioStream : null;
         track.Content = available && player!.Audio.IsOpened
-            ? $"{(external != null ? "External" : "Track")} {player.Audio.StreamIndex + 1} · {player.Audio.Codec}  ▾"
-            : "Choose audio track  ▾";
+            ? $"{(external != null ? "외부" : "트랙")} {player.Audio.StreamIndex + 1} · {player.Audio.Codec}  ▾"
+            : "오디오 트랙 선택  ▾";
         details.Text = available && player!.Audio.IsOpened
-            ? $"{player.Audio.Codec} · {player.Audio.Channels} channels · {player.Audio.SampleRate:N0} Hz"
-            : "No audio stream is open. Volume, mute and output can be set before playback.";
+            ? $"{player.Audio.Codec} · {player.Audio.Channels}채널 · {player.Audio.SampleRate:N0} Hz"
+            : "열린 오디오 스트림이 없습니다. 볼륨, 음소거, 출력은 재생 전에도 설정할 수 있습니다.";
         refreshDelay();
     }
 
@@ -206,7 +206,7 @@ public sealed class FlyleafAudioPanel : StackPanel
     {
         if (player is not { IsDisposed: false } target) return;
         var menu = Menu(track);
-        FlyleafTrackMenus.AddAudioTracks(menu, target, () => ReferenceEquals(player, target), () => feedback.Text = "Opening audio…");
+        FlyleafTrackMenus.AddAudioTracks(menu, target, () => ReferenceEquals(player, target), () => feedback.Text = "오디오 여는 중…");
         if (menu.Items.Count > 0) menu.IsOpen = true;
     }
 
@@ -223,12 +223,12 @@ public sealed class FlyleafAudioPanel : StackPanel
     void LoadFile()
     {
         if (player is not { IsDisposed: false, CanPlay: true } target || target.Playlist.Selected is not { } selected) return;
-        var dialog = new OpenFileDialog { Title = "Load external audio", Filter = "Audio files|*.aac;*.ac3;*.dts;*.flac;*.m4a;*.mp3;*.ogg;*.opus;*.wav;*.wma|All files|*.*" };
+        var dialog = new OpenFileDialog { Title = "외부 오디오 불러오기", Filter = "오디오 파일|*.aac;*.ac3;*.dts;*.flac;*.m4a;*.mp3;*.ogg;*.opus;*.wav;*.wma|모든 파일|*.*" };
         using var hold = FlyleafPopupActivity.Hold(target);
         if (dialog.ShowDialog(Window.GetWindow(this)) != true || target.IsDisposed || !ReferenceEquals(player, target) || !ReferenceEquals(selected, target.Playlist.Selected) || !target.CanPlay) return;
         var stream = new ExternalAudioStream { Url = dialog.FileName };
         PlaylistItem.AddExternalStream(stream, selected, "FlyleafME");
-        feedback.Text = "Opening audio…";
+        feedback.Text = "오디오 여는 중…";
         target.OpenAsync(stream);
     }
 }

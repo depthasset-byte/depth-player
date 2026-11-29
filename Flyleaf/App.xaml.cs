@@ -47,9 +47,9 @@ public partial class App : Application
     internal async Task<bool> ConfirmStopDownloadsAsync(Window? owner = null)
     {
         if (downloads?.HasPending != true) return true;
-        const string message = "There are active, queued or scheduled downloads. Stop them and exit? Scheduled recordings will be cancelled and partial files will be retained.";
-        var answer = owner != null ? MessageBox.Show(owner, message, "Downloads", MessageBoxButton.YesNo, MessageBoxImage.Warning)
-            : MessageBox.Show(message, "Downloads", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        const string message = "진행 중이거나 대기 중이거나 예약된 다운로드가 있습니다. 중지하고 종료할까요? 예약된 녹화는 취소되며 받던 파일은 그대로 남습니다.";
+        var answer = owner != null ? MessageBox.Show(owner, message, "다운로드", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+            : MessageBox.Show(message, "다운로드", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return false;
         await downloads.StopAllAsync();
         return !downloads.HasPending;
@@ -217,11 +217,11 @@ public partial class App : Application
         if (output is ":debug" or ":console") return output;
         #endif
         if (output.StartsWith(':'))
-            throw new ArgumentException("Enter a log file path. :console and :debug are available in DEBUG builds.");
+            throw new ArgumentException("로그 파일 경로를 입력하세요. :console과 :debug는 DEBUG 빌드에서만 쓸 수 있습니다.");
 
         var path = Path.GetFullPath(output);
         if (Path.EndsInDirectorySeparator(path) || Directory.Exists(path))
-            throw new ArgumentException("Specify a file name for the log.");
+            throw new ArgumentException("로그 파일 이름을 지정하세요.");
         return path;
     }
 
@@ -252,7 +252,7 @@ public partial class App : Application
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
         {
-            MessageBox.Show(ex.Message, "Open media", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "미디어 열기", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
         }
@@ -275,7 +275,7 @@ public partial class App : Application
                 if (instance.ForwardAsync(launch).GetAwaiter().GetResult()) { Shutdown(); return; }
                 if (!instance.TryAcquire())
                 {
-                    MessageBox.Show("The running Su플레이어 instance did not respond.", "Su플레이어", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("실행 중인 Su플레이어가 응답하지 않습니다.", "Su플레이어", MessageBoxButton.OK, MessageBoxImage.Warning);
                     Shutdown(1);
                     return;
                 }
@@ -296,8 +296,8 @@ public partial class App : Application
         try { Engine.Start(store.Engine); }
         catch (Exception ex)
         {
-            MessageBox.Show($"Su플레이어 could not initialize its engine.\n\n{ex.Message}\n\nApplication directory: {AppContext.BaseDirectory}",
-                "Su플레이어 startup failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Su플레이어 엔진을 초기화하지 못했습니다.\n\n{ex.Message}\n\n프로그램 폴더: {AppContext.BaseDirectory}",
+                "Su플레이어 시작 실패", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
         }
@@ -309,8 +309,8 @@ public partial class App : Application
         base.OnStartup(e);
         OpenLaunch(launch);
         if (store.LoadError != null)
-            MessageBox.Show(MainWindow, $"Su플레이어 is using defaults for settings that could not be loaded.\n\n{store.LoadError}",
-                "Settings load failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(MainWindow, $"불러오지 못한 설정은 기본값으로 사용합니다.\n\n{store.LoadError}",
+                "설정 불러오기 실패", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -326,7 +326,7 @@ public partial class App : Application
                 try { store.Save(); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException)
                 {
-                    MessageBox.Show(ex.Message, "Settings save failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(ex.Message, "설정 저장 실패", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 #endif
             }

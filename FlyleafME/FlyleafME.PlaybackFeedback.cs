@@ -79,8 +79,8 @@ public partial class FlyleafME
                 {
                     previousFeedbackStatus = p.Status;
                     statusOsd.ClearStatusMessage();
-                    if (p.Status == Status.Paused) statusOsd.ShowMessage("Paused", status: true);
-                    if (p.Status == Status.Ended && !FlyleafQueueProgression.IsImageFormat(p.MainDemuxer?.Name) && !(Queue.AutoAdvance && Queue.CanNext) && !p.LoopPlayback) statusOsd.ShowMessage("Ended", status: true);
+                    if (p.Status == Status.Paused) statusOsd.ShowMessage("일시정지", status: true);
+                    if (p.Status == Status.Ended && !FlyleafQueueProgression.IsImageFormat(p.MainDemuxer?.Name) && !(Queue.AutoAdvance && Queue.CanNext) && !p.LoopPlayback) statusOsd.ShowMessage("재생 끝", status: true);
                 }
             });
         if (e.PropertyName == nameof(Player.LastError))
@@ -96,7 +96,7 @@ public partial class FlyleafME
                     ReportPlaybackError(p.LastError, p.Status == Status.Failed || !p.CanPlay);
             });
         if (e.PropertyName is nameof(Player.LoopPlayback) or nameof(Player.ReversePlayback))
-            PostPlaybackFeedback(sender, p => osd.ShowMessage(e.PropertyName == nameof(Player.LoopPlayback) ? p.LoopPlayback ? "Repeat item on" : "Repeat item off" : p.ReversePlayback ? "Reverse playback on" : "Reverse playback off"));
+            PostPlaybackFeedback(sender, p => osd.ShowMessage(e.PropertyName == nameof(Player.LoopPlayback) ? p.LoopPlayback ? "항목 반복 켬" : "항목 반복 끔" : p.ReversePlayback ? "역재생 켬" : "역재생 끔"));
     }
     void DisplayActivityChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(Activity.Mode)) PostPlaybackFeedback(overlayPlayer, _ => UpdatePlaybackDisplay()); }
     void DisplayOpenInterruptionRequested(object? sender, EventArgs e)
@@ -137,9 +137,9 @@ public partial class FlyleafME
         {
             int ms = result.Milliseconds;
             playbackDisplay.Seek(false, ms); UpdatePlaybackDisplay();
-            if (ms < 0 && !result.Cancelled) ReportPlaybackError("Seek failed.", false);
+            if (ms < 0 && !result.Cancelled) ReportPlaybackError("탐색에 실패했습니다.", false);
             else if (ms >= 0 && p.Chapters?.LastOrDefault(c => c.StartTime <= ms * TimeSpan.TicksPerMillisecond && ms * TimeSpan.TicksPerMillisecond - c.StartTime < TimeSpan.TicksPerSecond / 2) is { } chapter)
-                osd.ShowMessage("Chapter · " + chapter.Title);
+                osd.ShowMessage("챕터 · " + chapter.Title);
         });
     }
     void DisplayOpenCompleted(object? sender, object e)
@@ -155,19 +155,19 @@ public partial class FlyleafME
             };
             if (!cancelled && !string.IsNullOrWhiteSpace(error)) ReportPlaybackError(error, p.Status == Status.Failed || !p.CanPlay);
             else if (!cancelled && p.Status != Status.Opening && e is OpenAudioStreamCompletedArgs or OpenExternalAudioStreamCompletedArgs)
-                osd.ShowMessage("Audio · " + StreamCaption(e));
+                osd.ShowMessage("오디오 · " + StreamCaption(e));
             else if (!cancelled && p.Status != Status.Opening && e is OpenSubtitlesStreamCompletedArgs or OpenExternalSubtitlesStreamCompletedArgs)
-                osd.ShowMessage("Subtitles · " + StreamCaption(e));
+                osd.ShowMessage("자막 · " + StreamCaption(e));
             UpdatePlaybackDisplay();
         });
     }
     static string StreamCaption(object result) => result switch
     {
-        StreamOpenedArgs { Stream: { } stream } => string.Join(" · ", new[] { stream.Language?.ToString(), string.IsNullOrWhiteSpace(stream.Title) ? $"Track {stream.StreamIndex + 1}" : stream.Title }.Where(s => !string.IsNullOrWhiteSpace(s))),
-        OpenExternalAudioStreamCompletedArgs { ExtStream: { } stream } => $"External · {stream.Language}",
+        StreamOpenedArgs { Stream: { } stream } => string.Join(" · ", new[] { stream.Language?.ToString(), string.IsNullOrWhiteSpace(stream.Title) ? $"트랙 {stream.StreamIndex + 1}" : stream.Title }.Where(s => !string.IsNullOrWhiteSpace(s))),
+        OpenExternalAudioStreamCompletedArgs { ExtStream: { } stream } => $"외부 · {stream.Language}",
         OpenExternalSubtitlesStreamCompletedArgs { ExtStream: { Title: { Length: > 0 } title } } => title,
-        ExternalStreamOpenedArgs => "External track",
-        _ => "Track selected"
+        ExternalStreamOpenedArgs => "외부 트랙",
+        _ => "트랙 선택됨"
     };
     void ReportPlaybackError(string? error, bool blocking)
     {
@@ -181,7 +181,7 @@ public partial class FlyleafME
     void DisplaySnapshot(object? sender, SnapshotCompletedArgs e) => PostPlaybackFeedback(sender, _ =>
     {
         if (!e.Success) ReportPlaybackError(e.Error, false);
-        else { Information.ReportCapture(e.Filename); osd.ShowMessage("Snapshot saved · " + System.IO.Path.GetFileName(e.Filename)); }
+        else { Information.ReportCapture(e.Filename); osd.ShowMessage("스크린샷 저장됨 · " + System.IO.Path.GetFileName(e.Filename)); }
     });
     void UpdateQueueDisplay(Player p)
     {
@@ -208,8 +208,8 @@ public partial class FlyleafME
             UpdateQueueDisplay(p);
         if (e.PropertyName is nameof(FlyleafQueue.IsAutoAdvancing) or nameof(FlyleafQueue.IsOpening)) UpdatePlaybackDisplay();
         if (e.PropertyName == nameof(FlyleafQueue.Repeat))
-            ShowOSD(Queue.Repeat ? "Repeat queue on" : "Repeat queue off");
+            ShowOSD(Queue.Repeat ? "재생목록 반복 켬" : "재생목록 반복 끔");
         else if (e.PropertyName == nameof(FlyleafQueue.AutoAdvance))
-            ShowOSD(Queue.AutoAdvance ? "Auto-next on" : "Auto-next off");
+            ShowOSD(Queue.AutoAdvance ? "자동으로 다음 항목 켬" : "자동으로 다음 항목 끔");
     }
 }

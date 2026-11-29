@@ -3,15 +3,18 @@ using System.Windows.Media;
 
 namespace Flyleaf.Controls.WPF;
 
-/// <summary>Scalable interpretation of the Flyleaf F/play mark, with independently themed brushes.</summary>
+/// <summary>Su플레이어 로고: 물방울(水) 안에 재생 표시. 브러시는 테마를 따라갑니다.</summary>
 public sealed class FlyleafLogo : FrameworkElement
 {
-    static readonly Geometry stem = Shape("M15,87 C24,71 36,65 53,62 L53,85 C51,104 36,115 16,120 C12,107 13,97 15,87 Z");
-    static readonly Geometry leaf = Shape("M15,85 C14,65 17,46 24,33 C32,19 44,18 61,18 L100,18 C110,18 118,17 124,14 C122,31 117,43 101,46 C85,49 69,46 58,47 C53,47 52,51 52,58 L52,63 C36,61 24,69 15,85 Z");
-    static readonly Geometry play = Shape("M70,51 C66,49 62,52 62,57 L62,90 C62,95 66,97 70,94 L100,77 C105,74 105,71 100,68 Z");
+    // 물방울 외곽
+    static readonly Geometry stem = Shape("M64,6 C64,6 22,52 22,82 C22,105 41,122 64,122 C87,122 106,105 106,82 C106,52 64,6 64,6 Z");
+    // 아래쪽 물결(진한 색)
+    static readonly Geometry leaf = Shape("M23.5,90 C36,80 48,98 64,90 C79,82 90,95 104.5,88 C101,108 84,122 64,122 C44,122 27,108 23.5,90 Z");
+    // 재생 삼각형
+    static readonly Geometry play = Shape("M53,62 C53,57 57,55 61,57.5 L84,73 C88,75.5 88,79.5 84,82 L61,97.5 C57,100 53,98 53,93 Z");
 
-    public static readonly DependencyProperty MarkBrushProperty = BrushProperty(nameof(MarkBrush), ColorBrush(255, 48, 40));
-    public static readonly DependencyProperty FoldBrushProperty = BrushProperty(nameof(FoldBrush), ColorBrush(205, 19, 37));
+    public static readonly DependencyProperty MarkBrushProperty = BrushProperty(nameof(MarkBrush), ColorBrush(0x1F, 0xB6, 0xC9));
+    public static readonly DependencyProperty FoldBrushProperty = BrushProperty(nameof(FoldBrush), ColorBrush(0x15, 0x7C, 0x89));
     public static readonly DependencyProperty PlayBrushProperty = BrushProperty(nameof(PlayBrush), Brushes.White);
     public static readonly DependencyProperty OutlineBrushProperty = BrushProperty(nameof(OutlineBrush), ColorBrush(32, 43, 57));
     public Brush MarkBrush { get => (Brush)GetValue(MarkBrushProperty); set => SetValue(MarkBrushProperty, value); }
@@ -48,8 +51,8 @@ public sealed class FlyleafLogo : FrameworkElement
 
     static void Draw(DrawingContext context, Brush mark, Brush fold, Brush symbol, Brush outline)
     {
-        context.DrawGeometry(fold, null, stem);
-        context.DrawGeometry(mark, null, leaf);
+        context.DrawGeometry(mark, null, stem);
+        context.DrawGeometry(fold, null, leaf);
         context.DrawGeometry(symbol, new Pen(outline, 2) { LineJoin = PenLineJoin.Round }, play);
     }
 

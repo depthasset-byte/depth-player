@@ -410,8 +410,11 @@ public class KeysConfig
         Add(Key.R,                  KeyBindingAction.ToggleKeepRatio);
 
         Add(Key.M,                  KeyBindingAction.ToggleMute);
-        Add(Key.Up,                 KeyBindingAction.VolumeUp);
-        Add(Key.Down,               KeyBindingAction.VolumeDown);
+        // Su플레이어: 팟플레이어에서 쓰던 배치 (A/Z = 볼륨, ↑/↓ = 5초 뒤로/앞으로)
+        Add(Key.A,                  KeyBindingAction.VolumeUp);
+        Add(Key.Z,                  KeyBindingAction.VolumeDown);
+        Add(Key.Up,                 KeyBindingAction.SeekBackward);
+        Add(Key.Down,               KeyBindingAction.SeekForward);
 
         Add(Key.D0,                 KeyBindingAction.ResetAll);
         Add(Key.X,                  KeyBindingAction.Flush, false, true);

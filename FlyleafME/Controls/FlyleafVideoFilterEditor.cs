@@ -47,6 +47,13 @@ public sealed class FlyleafVideoFilterEditor : StackPanel
         float multiplier = 1;
         if (Filter is FLFilter fl) { min = fl.Minimum; max = fl.Maximum; neutral = fl.Default; name = fl.Filter.ToString(); }
         else { var d3 = (D3Filter)Filter; min = d3.Minimum; max = d3.Maximum; neutral = d3.Default; name = d3.Filter.ToString(); multiplier = d3.Step; }
+        name = name switch
+        {
+            "Brightness" => "밝기", "Contrast" => "대비", "Hue" => "색조", "Saturation" => "채도",
+            "NoiseReduction" => "노이즈 감소", "EdgeEnhancement" => "윤곽선 강조",
+            "AnamorphicScaling" => "아나모픽 스케일링", "StereoAdjustment" => "입체 조정",
+            _ => Regex.Replace(name, "([a-z])([A-Z])", "$1 $2")
+        };
         displayedRange = (min, max, neutral, multiplier);
         Margin = new Thickness(0, 0, 0, 8);
         var header = new Grid();
@@ -54,7 +61,7 @@ public sealed class FlyleafVideoFilterEditor : StackPanel
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var caption = new TextBlock { Text = Regex.Replace(name, "([a-z])([A-Z])", "$1 $2"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var caption = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         caption.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.TextBrush");
         header.Children.Add(caption);
         level = new TextBox { Width = 62, Margin = new Thickness(8, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
@@ -68,7 +75,7 @@ public sealed class FlyleafVideoFilterEditor : StackPanel
         level.SetResourceReference(StyleProperty, "FlyleafME.InputStyle");
         level.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { level.GetBindingExpression(TextBox.TextProperty)?.UpdateSource(); e.Handled = true; } };
         Grid.SetColumn(level, 2); header.Children.Add(level);
-        var reset = FlyleafPanelUI.ResetButton("Reset " + name);
+        var reset = FlyleafPanelUI.ResetButton(name + " 초기화");
         reset.Click += (_, _) => Reset();
         Grid.SetColumn(reset, 3); header.Children.Add(reset);
         Children.Add(header);
@@ -83,8 +90,8 @@ public sealed class FlyleafVideoFilterEditor : StackPanel
         Grid.SetColumn(slider, 1); header.Children.Add(slider);
         var range = new TextBlock
         {
-            Text = $"Levels {min} … {max} · Default {neutral}" +
-                (Filter is D3Filter && multiplier != 1 ? $" · Scale ×{multiplier:G}" : ""),
+            Text = $"범위 {min} … {max} · 기본값 {neutral}" +
+                (Filter is D3Filter && multiplier != 1 ? $" · 배율 ×{multiplier:G}" : ""),
             TextWrapping = TextWrapping.Wrap, FontSize = 11
         };
         range.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.SecondaryTextBrush");
@@ -96,6 +103,6 @@ public sealed class FlyleafVideoFilterEditor : StackPanel
     {
         public override ValidationResult Validate(object value, CultureInfo cultureInfo) =>
             int.TryParse(value?.ToString(), NumberStyles.Integer, cultureInfo, out int result) && result >= min && result <= max
-                ? ValidationResult.ValidResult : new ValidationResult(false, $"Enter a whole level from {min} to {max}.");
+                ? ValidationResult.ValidResult : new ValidationResult(false, $"{min}에서 {max} 사이의 정수를 입력하세요.");
     }
 }

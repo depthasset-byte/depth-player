@@ -13,7 +13,7 @@ public sealed record FlyleafShortcutGesture(Key Key, bool Alt = false, bool Ctrl
     }
     public override string ToString()
     {
-        if (Key == Key.None) return "Unassigned";
+        if (Key == Key.None) return "지정 안 됨";
         // WPF may format these keys using their Prior and Next aliases.
         var name = Key switch
         {

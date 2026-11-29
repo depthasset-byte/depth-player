@@ -188,9 +188,9 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
     public bool HasNext => QueueSource?.CanNext ?? (HasPlaylist && Player?.Playlist.NextItem != null);
     public bool IsCompact => compact;
     public bool IsVolumeCompact => volumeCompact;
-    public string VolumeToolTip => volumeCompact ? "Volume" : "Mute / Unmute";
+    public string VolumeToolTip => volumeCompact ? "볼륨" : "음소거 / 음소거 해제";
     public bool CanOpenSettings => settingsRequested != null || MediaElement?.IsPanelRegistered("settings") == true;
-    public string SpeedToolTip => $"Playback speed · {Player?.Speed ?? 1:0.###}×";
+    public string SpeedToolTip => $"재생 속도 · {Player?.Speed ?? 1:0.###}×";
     public double SpeedNeedleAngle => (Player?.Speed ?? 1) switch { < 1 => -45, > 1 => 45, _ => 0 };
 
     public string VideoLabel
@@ -204,7 +204,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
             int width = stream is { Width: > 0 } ? (int)stream.Width : Player.Video.Width;
             string resolution = height >= 4320 || (width >= 7000 && height >= 3000) ? "8K" :
                 height >= 2160 ? "4K" : height >= 1440 ? "1440p" : height >= 1080 ? "1080p" :
-                height >= 720 ? "720p" : height > 0 ? $"{height}p" : "Video";
+                height >= 720 ? "720p" : height > 0 ? $"{height}p" : "영상";
             string codec = Player.Video.Codec?.ToUpperInvariant() ?? "";
             string hdr = stream is { DoviProfile: > 0 }
                 ? $"DoVi {stream.DoviProfile}.{stream.DoviCompatibility}"
@@ -229,14 +229,14 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
             if (string.IsNullOrWhiteSpace(layout))
             {
                 int channels = stream is { Channels: > 0 } ? stream.Channels : Player.Audio.Channels;
-                layout = channels switch { 1 => "Mono", 2 => "Stereo", > 0 => $"{channels} ch", _ => "" };
+                layout = channels switch { 1 => "모노", 2 => "스테레오", > 0 => $"{channels}채널", _ => "" };
             }
             if (layout.Equals("stereo", StringComparison.OrdinalIgnoreCase))
-                layout = "Stereo";
+                layout = "스테레오";
             if (layout.Equals("mono", StringComparison.OrdinalIgnoreCase))
-                layout = "Mono";
+                layout = "모노";
             string label = string.Join(" · ", new[] { lang, layout }.Where(s => !string.IsNullOrEmpty(s)));
-            return string.IsNullOrEmpty(label) ? "Audio" : label;
+            return string.IsNullOrEmpty(label) ? "오디오" : label;
         }
     }
 
@@ -259,10 +259,10 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         get
         {
             if (Player?.Subtitles.IsOpened != true)
-                return "Off";
+                return "끔";
             var stream = Player.Subtitles.Streams?.FirstOrDefault(s => s.StreamIndex == Player.Subtitles.StreamIndex);
             string lang = LanguageCode(stream?.Language?.OriginalInput);
-            return string.IsNullOrEmpty(lang) ? "On" : lang;
+            return string.IsNullOrEmpty(lang) ? "켬" : lang;
         }
     }
 
@@ -984,9 +984,9 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
             return;
         var menu = NewMenu(videoButton);
         var target = Player;
-        AddItem(menu, "Enabled", () => { if (ReferenceEquals(Player, target) && !target.IsDisposed) target.Video.Toggle(); }, target.Video.Enabled);
+        AddItem(menu, "사용", () => { if (ReferenceEquals(Player, target) && !target.IsDisposed) target.Video.Toggle(); }, target.Video.Enabled);
         FlyleafTrackMenus.AddVideoTracks(menu, target, () => ReferenceEquals(Player, target));
-        AddPanelItem(menu, "video", "Open video panel…");
+        AddPanelItem(menu, "video", "영상 패널 열기…");
         if (menu.Items.Count > 0) menu.IsOpen = true;
     }
 
@@ -995,10 +995,10 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         if (Player?.Audio.Streams == null || audioButton == null)
             return;
         var menu = NewMenu(audioButton);
-        AddItem(menu, "Enabled", () => Player.Audio.Toggle(), Player.Audio.Enabled);
+        AddItem(menu, "사용", () => Player.Audio.Toggle(), Player.Audio.Enabled);
         var target = Player;
         FlyleafTrackMenus.AddAudioTracks(menu, target, () => ReferenceEquals(Player, target));
-        AddPanelItem(menu, "audio", "Open audio panel…");
+        AddPanelItem(menu, "audio", "오디오 패널 열기…");
         if (menu.Items.Count > 0) menu.IsOpen = true;
     }
 
@@ -1007,10 +1007,10 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         if (Player == null || subtitlesButton == null)
             return;
         var menu = NewMenu(subtitlesButton);
-        AddItem(menu, "Enabled", () => Player.Subtitles.Toggle(), Player.Subtitles.Enabled);
+        AddItem(menu, "사용", () => Player.Subtitles.Toggle(), Player.Subtitles.Enabled);
         var target = Player;
         FlyleafTrackMenus.AddSubtitleTracks(menu, target, () => ReferenceEquals(Player, target));
-        AddPanelItem(menu, "subtitles", "Open subtitles panel…");
+        AddPanelItem(menu, "subtitles", "자막 패널 열기…");
         menu.IsOpen = true;
     }
 
@@ -1023,15 +1023,15 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         foreach (var item in Player.Playlist.Items)
         {
             var current = item;
-            AddItem(menu, item.Title ?? "Untitled", () => Player.Commands.Reopen.Execute(current), current == Player.Playlist.Selected);
+            AddItem(menu, item.Title ?? "제목 없음", () => Player.Commands.Reopen.Execute(current), current == Player.Playlist.Selected);
         }
         if (menu.Items.Count > 0) menu.IsOpen = true;
     }
 
     void AddOverflowActions(ContextMenu menu)
     {
-        foreach (var (button, label) in new[] { (settingsButton, "Settings…"), (videoButton, "Video streams…"),
-            (audioButton, "Audio streams…"), (subtitlesButton, "Subtitles…"), (playlistButton, "Queue…") })
+        foreach (var (button, label) in new[] { (settingsButton, "설정…"), (videoButton, "영상 스트림…"),
+            (audioButton, "오디오 스트림…"), (subtitlesButton, "자막…"), (playlistButton, "재생목록…") })
         {
             if (button == null || (!UsesCompactLayout ? button.Visibility != Visibility.Collapsed : ActionVisible(button))) continue;
             if (ReferenceEquals(button, playlistButton) && QueueSource != null && CanRequestPanel("queue")) continue;
@@ -1048,7 +1048,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         if (CanRequestPanel("playback"))
         {
             FlyleafMenuItems.Separator(menu);
-            AddItem(menu, "Playback panel…", () => RequestPanel("playback"));
+            AddItem(menu, "재생 패널…", () => RequestPanel("playback"));
         }
         menu.IsOpen = true;
     }
@@ -1069,28 +1069,28 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         {
             bool addStop = !ActionVisible(modernStop), addAutoNext = !ActionVisible(modernAutoNext) && ShowAutoNext;
             if ((addStop || addAutoNext) && menu.HasItems) FlyleafMenuItems.Separator(menu);
-            if (addStop) AddItem(menu, "Stop", CanStop && target != null ? () => target.Commands.Stop.Execute(null) : null);
+            if (addStop) AddItem(menu, "정지", CanStop && target != null ? () => target.Commands.Stop.Execute(null) : null);
             if (addAutoNext && QueueSource is { } queue)
-                AddItem(menu, "Auto-next", () => queue.AutoAdvance = !queue.AutoAdvance, queue.AutoAdvance);
+                AddItem(menu, "자동 다음 항목", () => queue.AutoAdvance = !queue.AutoAdvance, queue.AutoAdvance);
         }
         if (target != null)
         {
             if (menu.Items.Count > 0) FlyleafMenuItems.Separator(menu);
             if (!ActionVisible(speedButton))
             {
-                var speeds = FlyleafMenuItems.Group(menu, "Speed");
+                var speeds = FlyleafMenuItems.Group(menu, "재생 속도");
                 speeds.IsEnabled = FlyleafPlaybackActions.CanPlay(target);
                 FlyleafMenuItems.Speed(speeds, target, () => ReferenceEquals(Player, target));
             }
             FlyleafMenuItems.Modes(menu, target, () => ReferenceEquals(Player, target));
         }
-        var panels = new[] { ("playback", "Playback"), ("video", "Video adjustments"), ("audio", "Audio"),
-            ("subtitles", "Subtitles"), ("queue", "Queue"), ("information", "Media information") };
+        var panels = new[] { ("playback", "재생"), ("video", "영상 조정"), ("audio", "오디오"),
+            ("subtitles", "자막"), ("queue", "재생목록"), ("information", "미디어 정보") };
         var availablePanels = panels.Where(p => CanRequestPanel(p.Item1)).ToArray();
         if (availablePanels.Length > 0)
         {
             if (menu.Items.Count > 0) FlyleafMenuItems.Separator(menu);
-            var group = FlyleafMenuItems.Group(menu, "Panels");
+            var group = FlyleafMenuItems.Group(menu, "패널");
             foreach (var (id, label) in availablePanels)
                 FlyleafMenuItems.Add(group, label, () => RequestPanel(id));
         }
@@ -1102,7 +1102,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         if (InformationSource is { } information)
         {
             if (menu.Items.Count > 0) FlyleafMenuItems.Separator(menu);
-            AddItem(menu, "Show debug overlay", () =>
+            AddItem(menu, "디버그 오버레이 표시", () =>
             {
                 if (ReferenceEquals(InformationSource, information)) information.ShowDebugOverlay = !information.ShowDebugOverlay;
             }, information.ShowDebugOverlay);
@@ -1110,7 +1110,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         if (GeneralMenuRequested != null || MediaElement != null)
         {
             if (menu.Items.Count > 0) FlyleafMenuItems.Separator(menu);
-            AddItem(menu, "General menu…", () =>
+            AddItem(menu, "전체 메뉴…", () =>
             {
                 if (GeneralMenuRequested is { } handler) handler(this, EventArgs.Empty);
                 else if (MediaElement is { } owner)

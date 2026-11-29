@@ -11,7 +11,7 @@ public enum FlyleafVisibilityPolicy
 
 public class FlyleafAppearanceOptions : NotifyPropertyChanged
 {
-    internal const FlyleafAccent DefaultAccent = FlyleafAccent.Firebrick;
+    internal const FlyleafAccent DefaultAccent = FlyleafAccent.Su;
     internal const string DefaultCustomAccentColor = "#4F8CC9";
 
     FlyleafTheme theme = FlyleafTheme.Dark;
@@ -121,7 +121,7 @@ public class FlyleafPlaybackBarOptions : NotifyPropertyChanged
         get => seekPreviewPercentage;
         set
         {
-            if (value is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(value), "Use a preview size from 1 to 100 percent.");
+            if (value is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(value), "미리보기 크기는 1–100% 사이로 입력하세요.");
             Set(ref seekPreviewPercentage, value);
         }
     }
@@ -132,7 +132,7 @@ public class FlyleafPlaybackBarOptions : NotifyPropertyChanged
         get => autoHideDelayMilliseconds;
         set
         {
-            if (value < 0 || value > 600000) throw new ArgumentOutOfRangeException(nameof(value), "Use a delay from 0 to 600 seconds.");
+            if (value < 0 || value > 600000) throw new ArgumentOutOfRangeException(nameof(value), "지연 시간은 0–600초 사이로 입력하세요.");
             Set(ref autoHideDelayMilliseconds, value);
         }
     }
@@ -156,7 +156,7 @@ public class FlyleafQueueOptions : NotifyPropertyChanged
         get => slideShowIntervalMilliseconds;
         set
         {
-            if (value < 100 || value > 3600000) throw new ArgumentOutOfRangeException(nameof(value), "Use an interval from 0.1 to 3600 seconds.");
+            if (value < 100 || value > 3600000) throw new ArgumentOutOfRangeException(nameof(value), "간격은 0.1–3600초 사이로 입력하세요.");
             Set(ref slideShowIntervalMilliseconds, value);
         }
     }

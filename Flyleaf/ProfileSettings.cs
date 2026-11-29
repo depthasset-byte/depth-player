@@ -24,24 +24,24 @@ internal sealed class ProfileSettings : FlyleafSettingsEditor
 
     protected override void Build()
     {
-        BeginPage("Profiles", "Changes are saved when Su플레이어 exits.");
+        BeginPage("프로필", "변경 사항은 Su플레이어를 종료할 때 저장됩니다.");
         var profiles = App.Instance.Profiles;
         var session = owner.Profile;
-        var group = Group("Active profile", null);
-        var selector = Selector("Active profile");
+        var group = Group("사용 중인 프로필", null);
+        var selector = Selector("사용 중인 프로필");
         group.Children.Add(selector);
-        var create = MakeButton("Create…");
-        create.ToolTip = "Create a profile from Factory defaults";
-        var copy = MakeButton("Copy…");
-        copy.ToolTip = "Copy the active profile";
-        var rename = MakeButton("Rename…");
+        var create = MakeButton("만들기…");
+        create.ToolTip = "출고 기본값으로 프로필 만들기";
+        var copy = MakeButton("복사…");
+        copy.ToolTip = "사용 중인 프로필 복사";
+        var rename = MakeButton("이름 바꾸기…");
         group.Children.Add(Actions(create, copy, rename));
 
-        var resetGroup = Group("Reset profile settings", null);
-        var resetSource = Selector("Reset source");
+        var resetGroup = Group("프로필 설정 초기화", null);
+        var resetSource = Selector("초기화 기준");
         resetGroup.Children.Add(resetSource);
-        var resetControl = MakeButton("Reset media control");
-        var resetPlayer = MakeButton("Reset player");
+        var resetControl = MakeButton("미디어 컨트롤 초기화");
+        var resetPlayer = MakeButton("플레이어 초기화");
         resetGroup.Children.Add(Actions(resetControl, resetPlayer));
 
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
@@ -58,9 +58,9 @@ internal sealed class ProfileSettings : FlyleafSettingsEditor
                 var choices = profiles.Current.Profiles.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
                     .Select(p => (Id: (Guid?)p.Id, p.Name)).ToArray();
                 DisplayChoices(selector, choices, session.Id);
-                DisplayChoices(resetSource, [(null, "Factory defaults"), .. choices.Where(choice => choice.Id != session.Id)],
+                DisplayChoices(resetSource, [(null, "출고 기본값"), .. choices.Where(choice => choice.Id != session.Id)],
                     profiles.GetResetSource(session));
-                status.Text = error ?? (session.PlayerSettingsPending ? "Open a new window or restart Su플레이어 to apply the remaining player settings." : "");
+                status.Text = error ?? (session.PlayerSettingsPending ? "나머지 플레이어 설정을 적용하려면 새 창을 열거나 Su플레이어를 다시 시작하세요." : "");
                 status.Visibility = status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             }
             finally { refreshing = false; }
@@ -94,26 +94,26 @@ internal sealed class ProfileSettings : FlyleafSettingsEditor
         };
         create.Click += (_, _) =>
         {
-            if (Context?.MediaElement?.PromptForInput("Create profile from Factory defaults", "Profile name", "Create") is { } name)
+            if (Context?.MediaElement?.PromptForInput("출고 기본값으로 프로필 만들기", "프로필 이름", "만들기") is { } name)
                 Change(() => profiles.Create(session, name));
         };
         copy.Click += (_, _) =>
         {
-            if (Context?.MediaElement?.PromptForInput("Copy profile", "Profile name", "Create") is { } name)
+            if (Context?.MediaElement?.PromptForInput("프로필 복사", "프로필 이름", "만들기") is { } name)
                 Change(() => profiles.Copy(session, name));
         };
         rename.Click += (_, _) =>
         {
-            if (Context?.MediaElement?.PromptForInput("Rename profile", "Profile name", "Rename") is { } name)
+            if (Context?.MediaElement?.PromptForInput("프로필 이름 바꾸기", "프로필 이름", "이름 바꾸기") is { } name)
                 Change(() => profiles.Rename(session, name));
         };
-        resetControl.Click += (_, _) => ConfirmReset(false, "media control");
-        resetPlayer.Click += (_, _) => ConfirmReset(true, "player");
+        resetControl.Click += (_, _) => ConfirmReset(false, "미디어 컨트롤");
+        resetPlayer.Click += (_, _) => ConfirmReset(true, "플레이어");
 
         void ConfirmReset(bool player, string label)
         {
-            if (MessageBox.Show(Window.GetWindow(this), $"Reset the {label} settings in this profile?",
-                "Reset profile settings", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+            if (MessageBox.Show(Window.GetWindow(this), $"이 프로필의 {label} 설정을 초기화할까요?",
+                "프로필 설정 초기화", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
                 Change(() => profiles.Reset(session, player));
         }
 

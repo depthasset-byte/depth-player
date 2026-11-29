@@ -148,7 +148,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
         if (!string.IsNullOrWhiteSpace(scope)) Children.Add(Text(scope, true));
         feedback = ValidationMessage(); Children.Add(feedback);
         IsEnabled = player is { IsDisposed: false } && !busy;
-        if (config == null) feedback.Text = "No player is attached.";
+        if (config == null) feedback.Text = "연결된 플레이어가 없습니다.";
     }
 
     protected StackPanel Group(string title, Action? reset, StackPanel? parent = null, Func<bool>? canReset = null, bool background = false)
@@ -160,7 +160,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
         Button? button = null;
         if (reset != null)
         {
-            button = ResetButton($"Reset {title.ToLowerInvariant()} to defaults");
+            button = ResetButton($"{title} 기본값 복원");
             button.Click += (_, _) =>
             {
                 if (canReset?.Invoke() == false) return;
@@ -232,7 +232,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
             string? message = null;
             if (!double.TryParse(input.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) ||
                 !double.IsFinite(value) || value < min || value > max)
-                message = $"Enter a number from {min.ToString(CultureInfo.CurrentCulture)} to {max.ToString(CultureInfo.CurrentCulture)}.";
+                message = $"{min.ToString(CultureInfo.CurrentCulture)}에서 {max.ToString(CultureInfo.CurrentCulture)} 사이의 숫자를 입력하세요.";
             else message = validate?.Invoke(value);
             error.Text = message ?? ""; error.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
             if (message != null) return;
@@ -250,7 +250,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
     protected void Integer(StackPanel parent, string title, string units, Func<int> get, Action<int> set,
         int min, int max, Func<bool>? canEdit = null, bool background = false)
         => Number(parent, title, units, () => get(), v => set((int)v), min, max,
-            v => v != Math.Truncate(v) ? "Enter a whole number." : null, canEdit, background);
+            v => v != Math.Truncate(v) ? "정수를 입력하세요." : null, canEdit, background);
 
     protected void DelayStep(StackPanel parent, string title, Func<long> get, Action<long> set)
         => Number(parent, title, "ms", () => get() / (double)TimeSpan.TicksPerMillisecond,
@@ -259,7 +259,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
     protected StackPanel Advanced()
     {
         var body = new StackPanel();
-        var expander = new Expander { Header = Text("Advanced"), Content = body, Margin = new Thickness(0, 22, 0, 0) };
+        var expander = new Expander { Header = Text("고급"), Content = body, Margin = new Thickness(0, 22, 0, 0) };
         expander.SetResourceReference(Control.ForegroundProperty, "FlyleafME.TextBrush");
         Children.Add(expander);
         return body;
@@ -307,8 +307,8 @@ public abstract class FlyleafSettingsEditor : StackPanel
     {
         var swatch = FlyleafColorPicker.Swatch(title, out var chip);
         var input = TextEntry(parent, title, () => get().ToString(), value => set((Color)ColorConverter.ConvertFromString(value)),
-            out var choose, value => FlyleafTextValues.IsColor(value) ? null : "Enter #RRGGBB or #AARRGGBB.", trim: true, browseButton: swatch);
-        input.ToolTip = "#RRGGBB or #AARRGGBB · alpha controls transparency";
+            out var choose, value => FlyleafTextValues.IsColor(value) ? null : "#RRGGBB 또는 #AARRGGBB 형식으로 입력하세요.", trim: true, browseButton: swatch);
+        input.ToolTip = "#RRGGBB 또는 #AARRGGBB · 알파 값이 투명도를 정합니다";
         RefreshWith(() => chip.Background = new SolidColorBrush(get()));
         swatch.Click += (_, _) =>
         {
@@ -321,7 +321,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
 
     protected void FilePath(StackPanel parent, string title, Func<string> get, Action<string> set)
     {
-        var browse = Button("Browse…"); browse.HorizontalAlignment = HorizontalAlignment.Left;
+        var browse = Button("찾아보기…"); browse.HorizontalAlignment = HorizontalAlignment.Left;
         browse.Margin = new Thickness(8, 0, 0, 0);
         var input = TextEntry(parent, title, get, set, browseButton: browse);
         browse.Click += (_, _) =>
@@ -337,7 +337,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
         var rows = new StackPanel();
         var languageEntry = new FlyleafLanguageEntry(() => get());
         var input = languageEntry.Input;
-        var add = Button("Add language"); add.Margin = new Thickness(8, 0, 0, 0);
+        var add = Button("언어 추가"); add.Margin = new Thickness(8, 0, 0, 0);
         var entry = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) }; entry.Children.Add(languageEntry); entry.Children.Add(add);
         var error = ValidationMessage();
         parent.Children.Add(rows); parent.Children.Add(entry); parent.Children.Add(error);
@@ -353,9 +353,9 @@ public abstract class FlyleafSettingsEditor : StackPanel
                 int position = index;
                 var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
                 var actions = new StackPanel { Orientation = Orientation.Horizontal };
-                var up = Button("↑"); up.ToolTip = "Higher priority"; up.IsEnabled = index > 0;
-                var down = Button("↓"); down.ToolTip = "Lower priority"; down.IsEnabled = index < languages.Count - 1;
-                var remove = Button("×"); remove.ToolTip = "Remove language"; remove.IsEnabled = languages.Count > 1;
+                var up = Button("↑"); up.ToolTip = "우선순위 올리기"; up.IsEnabled = index > 0;
+                var down = Button("↓"); down.ToolTip = "우선순위 내리기"; down.IsEnabled = index < languages.Count - 1;
+                var remove = Button("×"); remove.ToolTip = "언어 제거"; remove.IsEnabled = languages.Count > 1;
                 foreach (var b in new[] { up, down, remove }) { b.Margin = new Thickness(4, 0, 0, 0); actions.Children.Add(b); }
                 void Change(int move, bool delete = false)
                 {
@@ -375,12 +375,12 @@ public abstract class FlyleafSettingsEditor : StackPanel
         void Add()
         {
             string value = input.Text.Trim();
-            if (value.Length == 0) { error.Text = "Enter a language code or name."; return; }
+            if (value.Length == 0) { error.Text = "언어 코드나 이름을 입력하세요."; return; }
             var language = FlyleafLib.Language.Get(value.Equals("und", StringComparison.OrdinalIgnoreCase) ? "und" : value);
             if (language.Culture == null && !value.Equals("und", StringComparison.OrdinalIgnoreCase))
-            { error.Text = "Unknown language. Use a language code such as en or ell, a name, or und."; return; }
+            { error.Text = "알 수 없는 언어입니다. en, kor 같은 언어 코드나 언어 이름, 또는 und를 입력하세요."; return; }
             var copy = get().ToList();
-            if (copy.Contains(language)) { error.Text = "That language is already in the list."; return; }
+            if (copy.Contains(language)) { error.Text = "이미 목록에 있는 언어입니다."; return; }
             copy.Add(language); Run(() => set(copy)); input.Clear(); error.Text = "";
         }
         add.Click += (_, _) => Add();
@@ -392,13 +392,13 @@ public abstract class FlyleafSettingsEditor : StackPanel
     {
         parent.Children.Add(FlyleafSettingsSearch.Label(Text(title), title));
         var row = new WrapPanel(); parent.Children.Add(row);
-        var all = new CheckBox { Content = "All types", Margin = new Thickness(0, 6, 12, 0) };
+        var all = new CheckBox { Content = "모든 유형", Margin = new Thickness(0, 6, 12, 0) };
         all.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle"); row.Children.Add(all);
         all.Click += (_, _) => Run(() => set(all.IsChecked == true ? [] : Enum.GetValues<InputType>().ToList()));
         refreshers.Add(() => all.IsChecked = get() == null || get().Count == 0);
         foreach (var type in Enum.GetValues<InputType>())
         {
-            var check = new CheckBox { Content = type.ToString(), Margin = new Thickness(0, 6, 12, 0) };
+            var check = new CheckBox { Content = type switch { InputType.File => "파일", InputType.Torrent => "토렌트", InputType.Web => "웹", InputType.Unknown => "알 수 없음", _ => type.ToString() }, Margin = new Thickness(0, 6, 12, 0) };
             check.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle"); row.Children.Add(check);
             check.Click += (_, _) =>
             {
@@ -432,13 +432,13 @@ public abstract class FlyleafSettingsEditor : StackPanel
     }
 
     protected void Options(StackPanel parent, Func<Dictionary<string, string>> get, Action<Dictionary<string, string>> set,
-        string title = "Decoder options · name / value")
+        string title = "디코더 옵션 · 이름 / 값")
     {
         var rows = new Grid { Margin = new Thickness(0, 6, 0, 0) };
         rows.ColumnDefinitions.Add(new() { Width = new GridLength(2, GridUnitType.Star) });
         rows.ColumnDefinitions.Add(new() { Width = new GridLength(3, GridUnitType.Star) });
         rows.ColumnDefinitions.Add(new() { Width = new GridLength(32) });
-        var add = Button("Add option"); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 8, 0, 0);
+        var add = Button("옵션 추가"); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 8, 0, 0);
         var error = ValidationMessage();
         parent.Children.Add(FlyleafSettingsSearch.Label(Text(title), title));
         parent.Children.Add(rows); parent.Children.Add(add); parent.Children.Add(error);
@@ -448,7 +448,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
         void Header()
         {
             rows.Children.Clear(); rows.RowDefinitions.Clear(); rows.RowDefinitions.Add(new() { Height = GridLength.Auto });
-            var key = Text("Name", true); var value = Text("Value", true);
+            var key = Text("이름", true); var value = Text("값", true);
             key.Margin = value.Margin = new Thickness(0, 0, 8, 4); Grid.SetColumn(value, 1);
             rows.Children.Add(key); rows.Children.Add(value);
         }
@@ -462,10 +462,10 @@ public abstract class FlyleafSettingsEditor : StackPanel
         }
         void AddRow(string key, string value)
         {
-            var name = new TextBox { Text = key, ToolTip = "Option name", MinWidth = 40, Margin = new Thickness(0, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center };
-            var content = new TextBox { Text = value, ToolTip = "Option value", MinWidth = 40, Margin = new Thickness(0, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center };
+            var name = new TextBox { Text = key, ToolTip = "옵션 이름", MinWidth = 40, Margin = new Thickness(0, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center };
+            var content = new TextBox { Text = value, ToolTip = "옵션 값", MinWidth = 40, Margin = new Thickness(0, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center };
             name.SetResourceReference(StyleProperty, "FlyleafME.InputStyle"); content.SetResourceReference(StyleProperty, "FlyleafME.InputStyle");
-            var remove = Button("×"); remove.ToolTip = "Remove option"; remove.Margin = new Thickness(0, 4, 0, 4);
+            var remove = Button("×"); remove.ToolTip = "옵션 제거"; remove.Margin = new Thickness(0, 4, 0, 4);
             remove.MinHeight = 30; remove.Padding = new Thickness(4); remove.VerticalAlignment = VerticalAlignment.Stretch;
             rows.RowDefinitions.Add(new() { Height = GridLength.Auto });
             int position = entries.Count + 1;
@@ -553,7 +553,7 @@ public abstract class FlyleafSettingsEditor : StackPanel
     protected void Folder(StackPanel parent, string title, Func<string> get, Action<string> set, bool allowRelative = false)
     {
         var input = new TextBox(); input.SetResourceReference(StyleProperty, "FlyleafME.InputStyle");
-        var browse = Button("Browse…"); browse.Margin = new Thickness(8, 0, 0, 0);
+        var browse = Button("찾아보기…"); browse.Margin = new Thickness(8, 0, 0, 0);
         var row = new DockPanel(); DockPanel.SetDock(browse, Dock.Right); row.Children.Add(browse); row.Children.Add(input);
         var error = ValidationMessage(); error.Visibility = Visibility.Collapsed;
         input.VerticalContentAlignment = VerticalAlignment.Center;
@@ -567,9 +567,9 @@ public abstract class FlyleafSettingsEditor : StackPanel
             string value = input.Text.Trim();
             try
             {
-                if (!allowRelative && !Path.IsPathFullyQualified(value)) throw new ArgumentException("Enter an absolute folder path.");
+                if (!allowRelative && !Path.IsPathFullyQualified(value)) throw new ArgumentException("절대 폴더 경로를 입력하세요.");
                 if (value.Length > 0) _ = Path.GetFullPath(value);
-                if (value.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || File.Exists(value)) throw new ArgumentException("Enter a valid folder path.");
+                if (value.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || File.Exists(value)) throw new ArgumentException("올바른 폴더 경로를 입력하세요.");
                 error.Visibility = Visibility.Collapsed; dirty = false; Run(() => set(value));
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)

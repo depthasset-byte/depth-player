@@ -71,12 +71,12 @@ public partial class FlyleafME
         if (size)
         {
             options.FontSize = Math.Clamp(options.FontSize + delta, 8, 160);
-            ShowOSD($"Subtitle size {options.FontSize:0.###}");
+            ShowOSD($"자막 크기 {options.FontSize:0.###}");
         }
         else
         {
             options.BottomOffset = Math.Clamp(options.BottomOffset + delta, 0, 500);
-            ShowOSD($"Subtitle bottom offset {options.BottomOffset:0.###}");
+            ShowOSD($"자막 아래 여백 {options.BottomOffset:0.###}");
         }
     }
 }

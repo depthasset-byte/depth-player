@@ -45,13 +45,13 @@ public sealed class FlyleafPluginSettings : FlyleafSettingsEditor
     }
     void ShowSelectedPlugin()
     {
-        pluginSelector.Content = PluginTitle(selectedPlugin ?? "Plugin") + " ▾";
+        pluginSelector.Content = PluginTitle(selectedPlugin ?? "플러그인") + " ▾";
         foreach (var (name, body) in pluginBodies) body.Visibility = name == selectedPlugin ? Visibility.Visible : Visibility.Collapsed;
     }
     protected override NotifyPropertyChanged SelectConfig(Player target) => target.Config;
     protected override void Build()
     {
-        BeginPage("Plugins");
+        BeginPage("플러그인");
         if (pluginMenu != null) pluginMenu.IsOpen = false;
         pluginMenu = null; pluginBodies.Clear();
         if (player == null) return;
@@ -59,10 +59,10 @@ public sealed class FlyleafPluginSettings : FlyleafSettingsEditor
         var installed = Engine.Plugins.Types.Values.Where(t => configured.TryGetValue(t.Name, out var options) && options.Count > 0).OrderBy(t => t.Name).ToArray();
         if (installed.Length == 0)
         {
-            Children.Add(Text("No configurable external plugins were loaded. Plugins are discovered at application startup; restart after installing or updating a plugin.", true));
+            Children.Add(Text("설정할 수 있는 외부 플러그인이 로드되지 않았습니다. 플러그인은 프로그램 시작 시 검색되므로, 플러그인을 설치하거나 업데이트한 뒤에는 다시 시작하세요.", true));
             return;
         }
-        Children.Add(Text("Changes are available to subsequent plugin operations. Some plugins also apply changes immediately. Editing does not restart an extraction or reopen media.", true));
+        Children.Add(Text("변경 사항은 이후 플러그인 작업부터 적용되며, 일부 플러그인은 즉시 적용합니다. 편집해도 진행 중인 추출을 다시 시작하거나 미디어를 다시 열지 않습니다.", true));
         var remembered = Context?.UIConfig is { } uiConfig ? uiConfig.SelectedPlugin : selectedPlugin;
         selectedPlugin = installed.FirstOrDefault(t => t.Name == remembered)?.Name ?? installed[0].Name;
         Children.Add(pluginSelector);
@@ -81,12 +81,12 @@ public sealed class FlyleafPluginSettings : FlyleafSettingsEditor
             catch (Exception ex)
             {
                 var fallback = Group(pluginType.Name, null, pluginBody);
-                fallback.Children.Add(Text("Option descriptions are unavailable: " + ex.Message, true));
-                Options(fallback, () => new(values), v => UpdateUnknown(values, v, []), "Plugin options · name / value");
+                fallback.Children.Add(Text("옵션 설명을 불러올 수 없습니다: " + ex.Message, true));
+                Options(fallback, () => new(values), v => UpdateUnknown(values, v, []), "플러그인 옵션 · 이름 / 값");
                 continue;
             }
             var pluginTitle = PluginTitle(pluginType.Name);
-            pluginBody.Children.Add(Text($"Version {pluginType.Version}", true));
+            pluginBody.Children.Add(Text($"버전 {pluginType.Version}", true));
             var declared = pluginType.Type.GetNestedTypes(BindingFlags.Public)
                 .Where(t => t.Name.EndsWith("Options", StringComparison.Ordinal))
                 .SelectMany(t => t.GetProperties(BindingFlags.Instance | BindingFlags.Public))
@@ -102,22 +102,22 @@ public sealed class FlyleafPluginSettings : FlyleafSettingsEditor
                     var reset = FlyleafSettingsReset.GetDefaults(this).Plugins;
                     var source = reset.TryGetValue(pluginType.Name, out var options) ? options : null;
                     foreach (var option in entries) values[option.Key] = source?.GetValueOrDefault(option.Key) ?? option.Default;
-                }, group.Key == "Advanced" ? advanced : pluginBody);
+                }, group.Key == "고급" ? advanced : pluginBody);
                 foreach (var option in entries)
                 {
                     string Read() => values.GetValueOrDefault(option.Key) ?? option.Default;
                     void Write(string value) => values[option.Key] = value;
                     var info = option.Info;
                     string? invalid = null;
-                    if (info.Kind == FlyleafPluginOptionKind.Boolean && !bool.TryParse(Read(), out _)) invalid = "Stored value is not true/false.";
+                    if (info.Kind == FlyleafPluginOptionKind.Boolean && !bool.TryParse(Read(), out _)) invalid = "저장된 값이 true/false가 아닙니다.";
                     bool ValidInteger(string text) => FlyleafSettingsValues.TryInteger(text, info.Minimum, info.Maximum, out var v) && (info.MultipleOf <= 1 || v % info.MultipleOf == 0);
-                    if (info.Kind == FlyleafPluginOptionKind.Integer && !ValidInteger(Read())) invalid = "Stored value is outside the supported numeric range or increment.";
+                    if (info.Kind == FlyleafPluginOptionKind.Integer && !ValidInteger(Read())) invalid = "저장된 값이 허용 범위나 증가 단위를 벗어났습니다.";
                     if (invalid != null)
                     {
                         TextEntry(section, info.Label, Read, Write, v => info.Kind == FlyleafPluginOptionKind.Boolean
-                            ? bool.TryParse(v, out _) ? null : "Enter true or false."
-                            : ValidInteger(v) ? null : $"Enter an integer from {info.Minimum} to {info.Maximum}" + (info.MultipleOf > 1 ? $", in multiples of {info.MultipleOf}." : "."));
-                        section.Children.Add(Text(invalid + " Correct it or reset this group.", true));
+                            ? bool.TryParse(v, out _) ? null : "true 또는 false를 입력하세요."
+                            : ValidInteger(v) ? null : $"{info.Minimum}에서 {info.Maximum} 사이의 정수" + (info.MultipleOf > 1 ? $"({info.MultipleOf}의 배수)를 입력하세요." : "를 입력하세요."));
+                        section.Children.Add(Text(invalid + " 값을 고치거나 이 그룹을 초기화하세요.", true));
                     }
                     else switch (info.Kind)
                     {
@@ -126,9 +126,9 @@ public sealed class FlyleafPluginSettings : FlyleafSettingsEditor
                         case FlyleafPluginOptionKind.Integer:
                             Number(section, info.Label, info.Unit, () => long.TryParse(Read(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0,
                                 v => Write(((long)v).ToString(CultureInfo.InvariantCulture)), info.Minimum, info.Maximum,
-                                v => v != Math.Truncate(v) ? "Enter a whole number." : info.MultipleOf > 1 && v % info.MultipleOf != 0 ? $"Use a multiple of {info.MultipleOf}." : null); break;
+                                v => v != Math.Truncate(v) ? "정수를 입력하세요." : info.MultipleOf > 1 && v % info.MultipleOf != 0 ? $"{info.MultipleOf}의 배수를 입력하세요." : null); break;
                         case FlyleafPluginOptionKind.Choice when info.Choices is { Length: > 0 } choices:
-                            Choice(section, info.Label, Read, Write, choices.Select(c => (c, c)).ToArray()); break;
+                            Choice(section, info.Label, Read, Write, choices.Select(c => (c, c switch { "Auto" => "자동", "Normal" => "일반", "Private" => "비공개", _ => c })).ToArray()); break;
                         case FlyleafPluginOptionKind.Folder:
                             Folder(section, info.Label, Read, Write, allowRelative: true); break;
                         case FlyleafPluginOptionKind.File:
@@ -139,11 +139,11 @@ public sealed class FlyleafPluginSettings : FlyleafSettingsEditor
                     if (info.Kind != FlyleafPluginOptionKind.Boolean && info.Help.Length > 0) section.Children.Add(Text(info.Help, true));
                 }
             }
-            var extra = Group("Additional options", null, advanced);
+            var extra = Group("추가 옵션", null, advanced);
             Options(extra, () => values.Where(p => !defaults.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => p.Value),
-                v => UpdateUnknown(values, v, defaults.Keys.ToHashSet(StringComparer.Ordinal)), "Unrecognized options · name / value");
-            var expander = new Expander { Header = Text(pluginTitle + " · Advanced"), Content = advanced, Margin = new Thickness(0, 18, 0, 0) };
-            FlyleafSettingsSearch.Section(expander, "Advanced");
+                v => UpdateUnknown(values, v, defaults.Keys.ToHashSet(StringComparer.Ordinal)), "인식되지 않은 옵션 · 이름 / 값");
+            var expander = new Expander { Header = Text(pluginTitle + " · 고급"), Content = advanced, Margin = new Thickness(0, 18, 0, 0) };
+            FlyleafSettingsSearch.Section(expander, "고급");
             expander.SetResourceReference(Control.ForegroundProperty, "FlyleafME.TextBrush"); pluginBody.Children.Add(expander);
         }
         ShowSelectedPlugin();
@@ -151,7 +151,7 @@ public sealed class FlyleafPluginSettings : FlyleafSettingsEditor
     }
     static void UpdateUnknown(Utils.ObservableDictionary<string, string> values, Dictionary<string, string> replacement, HashSet<string> known)
     {
-        if (replacement.Keys.Any(known.Contains)) throw new ArgumentException("Use the named editor above for a known plugin option.");
+        if (replacement.Keys.Any(known.Contains)) throw new ArgumentException("알려진 플러그인 옵션은 위의 전용 항목에서 편집하세요.");
         foreach (var key in values.Keys.Where(k => !known.Contains(k) && !replacement.ContainsKey(k)).ToArray()) values.Remove(key);
         foreach (var pair in replacement) values[pair.Key] = pair.Value;
     }

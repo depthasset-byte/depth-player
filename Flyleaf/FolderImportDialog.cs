@@ -11,14 +11,14 @@ internal sealed class FolderImportDialog : FlyleafModalDialog
 {
     readonly (FolderMediaType Type, CheckBox Box)[] media =
     [
-        (FolderMediaType.Audio, MediaCheck("Audio")),
-        (FolderMediaType.Video, MediaCheck("Video")),
-        (FolderMediaType.Images, MediaCheck("Images")),
-        (FolderMediaType.Animations, MediaCheck("Animations"))
+        (FolderMediaType.Audio, MediaCheck("오디오")),
+        (FolderMediaType.Video, MediaCheck("영상")),
+        (FolderMediaType.Images, MediaCheck("이미지")),
+        (FolderMediaType.Animations, MediaCheck("애니메이션"))
     ];
-    readonly CheckBox allMedia = MediaCheck("All media");
+    readonly CheckBox allMedia = MediaCheck("모든 미디어");
     readonly ComboBox sort;
-    readonly CheckBox subfolders = new() { Content = "Include subfolders", IsChecked = true, Margin = new Thickness(0, 12, 0, 12) };
+    readonly CheckBox subfolders = new() { Content = "하위 폴더 포함", IsChecked = true, Margin = new Thickness(0, 12, 0, 12) };
     readonly Button confirm = new() { IsDefault = true };
     bool settingAllMedia;
 
@@ -36,13 +36,13 @@ internal sealed class FolderImportDialog : FlyleafModalDialog
     internal FolderImportOptions Options => new(SelectedMedia, subfolders.IsChecked == true, (FolderSort)sort.SelectedIndex);
 
     internal FolderImportDialog(ResourceDictionary theme, IReadOnlyList<string> folders, bool append)
-        : base(append ? (folders.Count == 1 ? "Add folder to queue" : "Add folders to queue")
-            : (folders.Count == 1 ? "Open folder" : "Open folders"))
+        : base(append ? (folders.Count == 1 ? "재생목록에 폴더 추가" : "재생목록에 폴더 추가")
+            : (folders.Count == 1 ? "폴더 열기" : "폴더 열기"))
     {
         Resources.MergedDictionaries.Add(theme);
 
         var body = new StackPanel { Width = 345, Margin = new Thickness(18) };
-        var selection = folders.Count == 1 ? folders[0] : $"{folders.Count:N0} folders selected";
+        var selection = folders.Count == 1 ? folders[0] : $"폴더 {folders.Count:N0}개 선택됨";
         body.Children.Add(new TextBlock { Text = selection, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) });
         allMedia.FontWeight = FontWeights.SemiBold;
         allMedia.Checked += (_, _) => SetAllMedia(true);
@@ -56,8 +56,8 @@ internal sealed class FolderImportDialog : FlyleafModalDialog
             types.Children.Add(box);
         }
         body.Children.Add(types);
-        sort = Selector(body, "Sort by", ["File Explorer", "Name (A–Z)", "Name (Z–A)", "Name numeric (A–Z)", "Name numeric (Z–A)",
-            "Date modified (newest)", "Date modified (oldest)", "Size (largest)", "Size (smallest)"]);
+        sort = Selector(body, "정렬 기준", ["파일 탐색기", "이름 (A–Z)", "이름 (Z–A)", "이름 숫자순 (A–Z)", "이름 숫자순 (Z–A)",
+            "수정한 날짜 (최신순)", "수정한 날짜 (오래된순)", "크기 (큰 순)", "크기 (작은 순)"]);
         var sortHelp = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0), Visibility = Visibility.Collapsed
@@ -67,8 +67,8 @@ internal sealed class FolderImportDialog : FlyleafModalDialog
         {
             sortHelp.Text = (FolderSort)sort.SelectedIndex switch
             {
-                FolderSort.NumberAscending or FolderSort.NumberDescending => "Compares the whole name and reads digit groups as numbers (2 before 10).",
-                FolderSort.Explorer => "Uses the visible order in open Explorer folders and Windows name sorting for other items.",
+                FolderSort.NumberAscending or FolderSort.NumberDescending => "이름 전체를 비교하되 연속된 숫자는 수로 읽습니다 (2가 10보다 앞).",
+                FolderSort.Explorer => "열려 있는 탐색기 폴더의 표시 순서를 따르고, 그 밖의 항목은 Windows 이름순으로 정렬합니다.",
                 _ => ""
             };
             sortHelp.Visibility = sortHelp.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -78,8 +78,8 @@ internal sealed class FolderImportDialog : FlyleafModalDialog
         subfolders.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle");
         body.Children.Add(subfolders);
 
-        confirm.Content = append ? "Add to queue" : "Open";
-        var cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
+        confirm.Content = append ? "재생목록에 추가" : "열기";
+        var cancel = new Button { Content = "취소", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var button in new[] { confirm, cancel })
         {

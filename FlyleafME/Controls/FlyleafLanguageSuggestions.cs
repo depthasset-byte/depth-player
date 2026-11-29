@@ -34,7 +34,7 @@ internal static class FlyleafLanguageSuggestions
             var search = $"{culture.Name} {culture.EnglishName} {culture.NativeName} {culture.TwoLetterISOLanguageName} {culture.ThreeLetterISOLanguageName} {aliases}";
             result.Add(new(value, $"{culture.EnglishName} · {culture.Name} / {culture.ThreeLetterISOLanguageName}", search));
         }
-        result.Add(new(FlyleafLib.Language.Unknown, "Unknown language · und", "unknown und undetermined"));
+        result.Add(new(FlyleafLib.Language.Unknown, "알 수 없는 언어 · und", "unknown und undetermined"));
         return result.ToArray();
     }
 }

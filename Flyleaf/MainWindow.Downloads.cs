@@ -11,7 +11,7 @@ public partial class MainWindow
 
     void InitializeDownloads()
     {
-        MediaElement.RegisterPanel(new FlyleafPanelDefinition("downloads", "Downloads", c => new FlyleafDownloadsPanel(App.Instance.Downloads, c))
+        MediaElement.RegisterPanel(new FlyleafPanelDefinition("downloads", "다운로드", c => new FlyleafDownloadsPanel(App.Instance.Downloads, c))
         {
             HandlesScrolling = true, MinimumWidth = 300, PreferredWidth = 410, PreferredFloatingHeight = 650,
             DefaultMode = FlyleafPanelMode.Docked
@@ -21,19 +21,19 @@ public partial class MainWindow
 
     void AddDownloadsMenu(ContextMenu menu)
     {
-        var downloads = new MenuItem { Header = "Downloads" };
+        var downloads = new MenuItem { Header = "다운로드" };
         downloads.SetResourceReference(StyleProperty, "FlyleafME.ThemeMenuItemStyle");
-        var add = new MenuItem { Header = "New download…" };
+        var add = new MenuItem { Header = "새 다운로드…" };
         add.Click += (_, _) =>
         {
             if (MediaElement.ShowPanel("downloads").Editor is FlyleafDownloadsPanel panel) panel.AddDownload();
         };
-        var current = new MenuItem { Header = "Download current item…", IsEnabled = Player.Playlist.Selected != null && !MediaElement.Queue.IsOpening && !string.IsNullOrWhiteSpace(Player.Playlist.Url) && App.Instance.Downloads.CanAdd };
+        var current = new MenuItem { Header = "현재 항목 다운로드…", IsEnabled = Player.Playlist.Selected != null && !MediaElement.Queue.IsOpening && !string.IsNullOrWhiteSpace(Player.Playlist.Url) && App.Instance.Downloads.CanAdd };
         current.Click += (_, _) =>
         {
             if (MediaElement.ShowPanel("downloads").Editor is FlyleafDownloadsPanel panel) panel.AddCurrentDownload();
         };
-        var open = new MenuItem { Header = "Open panel…" };
+        var open = new MenuItem { Header = "패널 열기…" };
         open.Click += (_, _) => MediaElement.ShowPanel("downloads");
         downloads.Items.Add(current); downloads.Items.Add(add); downloads.Items.Add(open); menu.Items.Add(downloads);
     }

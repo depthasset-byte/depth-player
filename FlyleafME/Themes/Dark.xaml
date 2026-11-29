@@ -1,42 +1,43 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <SolidColorBrush x:Key="FlyleafME.BackgroundBrush" Color="#101216"/>
-    <SolidColorBrush x:Key="FlyleafME.SurfaceBrush" Color="#20242C"/>
-    <SolidColorBrush x:Key="FlyleafME.BorderBrush" Color="#39404A"/>
-    <SolidColorBrush x:Key="FlyleafME.TextBrush" Color="#F2F4F7"/>
-    <SolidColorBrush x:Key="FlyleafME.SecondaryTextBrush" Color="#A3ADBA"/>
-    <SolidColorBrush x:Key="FlyleafME.AccentBrush" Color="#B22222"/>
-    <SolidColorBrush x:Key="FlyleafME.AccentForegroundBrush" Color="#D17A7A"/>
-    <SolidColorBrush x:Key="FlyleafME.AccentIconBrush" Color="#B22222"/>
+    <!-- Su플레이어 다크: 물(水) 느낌의 아쿠아 강조색 + 푸른 기가 도는 짙은 회색 -->
+    <SolidColorBrush x:Key="FlyleafME.BackgroundBrush" Color="#0B0F12"/>
+    <SolidColorBrush x:Key="FlyleafME.SurfaceBrush" Color="#141A1F"/>
+    <SolidColorBrush x:Key="FlyleafME.BorderBrush" Color="#2A343C"/>
+    <SolidColorBrush x:Key="FlyleafME.TextBrush" Color="#EEF4F7"/>
+    <SolidColorBrush x:Key="FlyleafME.SecondaryTextBrush" Color="#94A5B1"/>
+    <SolidColorBrush x:Key="FlyleafME.AccentBrush" Color="#1FB6C9"/>
+    <SolidColorBrush x:Key="FlyleafME.AccentForegroundBrush" Color="#5ED0DE"/>
+    <SolidColorBrush x:Key="FlyleafME.AccentIconBrush" Color="#5ED0DE"/>
 
-    <SolidColorBrush x:Key="FlyleafME.RaisedSurfaceBrush" Color="#2B313C"/>
-    <SolidColorBrush x:Key="FlyleafME.HoverBrush" Color="#353D49"/>
-    <SolidColorBrush x:Key="FlyleafME.AccentHoverBrush" Color="#CA3939"/>
-    <SolidColorBrush x:Key="FlyleafME.OnAccentBrush" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="FlyleafME.SelectionBrush" Color="#3D232A"/>
-    <SolidColorBrush x:Key="FlyleafME.ErrorBrush" Color="#FF9292"/>
-    <SolidColorBrush x:Key="FlyleafME.LogoMarkBrush" Color="#B22222"/>
-    <SolidColorBrush x:Key="FlyleafME.LogoFoldBrush" Color="#791717"/>
-    <SolidColorBrush x:Key="FlyleafME.LogoPlayBrush" Color="#F5F7FA"/>
-    <SolidColorBrush x:Key="FlyleafME.LogoOutlineBrush" Color="#18202C"/>
-    <SolidColorBrush x:Key="FlyleafME.VideoBackgroundBrush" Color="#080A0D"/>
+    <SolidColorBrush x:Key="FlyleafME.RaisedSurfaceBrush" Color="#1B232A"/>
+    <SolidColorBrush x:Key="FlyleafME.HoverBrush" Color="#24303A"/>
+    <SolidColorBrush x:Key="FlyleafME.AccentHoverBrush" Color="#47C8D7"/>
+    <SolidColorBrush x:Key="FlyleafME.OnAccentBrush" Color="#071114"/>
+    <SolidColorBrush x:Key="FlyleafME.SelectionBrush" Color="#16353C"/>
+    <SolidColorBrush x:Key="FlyleafME.ErrorBrush" Color="#FF8F8F"/>
+    <SolidColorBrush x:Key="FlyleafME.LogoMarkBrush" Color="#1FB6C9"/>
+    <SolidColorBrush x:Key="FlyleafME.LogoFoldBrush" Color="#157C89"/>
+    <SolidColorBrush x:Key="FlyleafME.LogoPlayBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="FlyleafME.LogoOutlineBrush" Color="#0B0F12"/>
+    <SolidColorBrush x:Key="FlyleafME.VideoBackgroundBrush" Color="#050708"/>
 
-    <SolidColorBrush x:Key="FlyleafME.PlaybackTrackBrush" Color="#101216"/>
-    <SolidColorBrush x:Key="FlyleafME.PlaybackBufferedBrush" Color="#495360"/>
-    <SolidColorBrush x:Key="FlyleafME.PlaybackPlayedBrush" Color="#711515"/>
+    <SolidColorBrush x:Key="FlyleafME.PlaybackTrackBrush" Color="#0B0F12"/>
+    <SolidColorBrush x:Key="FlyleafME.PlaybackBufferedBrush" Color="#3E4B55"/>
+    <SolidColorBrush x:Key="FlyleafME.PlaybackPlayedBrush" Color="#147480"/>
 
     <LinearGradientBrush x:Key="FlyleafME.PlaybackVolumeBrush" StartPoint="0,0.5" EndPoint="1,0.5">
-        <GradientStop Color="#711515" Offset="0"/>
-        <GradientStop Color="#812424" Offset="1"/>
+        <GradientStop Color="#147480" Offset="0"/>
+        <GradientStop Color="#2D8089" Offset="1"/>
     </LinearGradientBrush>
 
     <!-- Overlay contrast is defined separately from normal application surfaces. -->
-    <SolidColorBrush x:Key="FlyleafME.OverlayBrush" Color="#D41A1F28"/>
-    <SolidColorBrush x:Key="FlyleafME.OverlayBorderBrush" Color="#425B687C"/>
-    <SolidColorBrush x:Key="FlyleafME.OverlayHoverBrush" Color="#70445161"/>
-    <SolidColorBrush x:Key="FlyleafME.OverlayPressedBrush" Color="#9A566577"/>
-    <SolidColorBrush x:Key="FlyleafME.OverlayTextBrush" Color="#F5F7FA"/>
-    <SolidColorBrush x:Key="FlyleafME.OverlaySecondaryTextBrush" Color="#B8C4D2"/>
+    <SolidColorBrush x:Key="FlyleafME.OverlayBrush" Color="#D90E1418"/>
+    <SolidColorBrush x:Key="FlyleafME.OverlayBorderBrush" Color="#3A4E5C6B"/>
+    <SolidColorBrush x:Key="FlyleafME.OverlayHoverBrush" Color="#60405563"/>
+    <SolidColorBrush x:Key="FlyleafME.OverlayPressedBrush" Color="#8A4E6577"/>
+    <SolidColorBrush x:Key="FlyleafME.OverlayTextBrush" Color="#F3F7FA"/>
+    <SolidColorBrush x:Key="FlyleafME.OverlaySecondaryTextBrush" Color="#B3C2CD"/>
 
 </ResourceDictionary>

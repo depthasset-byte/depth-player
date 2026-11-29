@@ -42,12 +42,12 @@ public static class FlyleafDiscInput
         string root = NormalizeRoot(input);
         var (bd, dvd) = Structures(root);
         if (!bd && !dvd) return null;
-        if (bd && dvd) throw new InvalidOperationException("Both disc structures are present. Use Open disc to choose the disc type.");
+        if (bd && dvd) throw new InvalidOperationException("두 가지 디스크 구조가 모두 있습니다. 디스크 열기에서 디스크 종류를 선택하세요.");
         if (!Engine.IsLoaded) throw new InvalidOperationException("Initialize the Flyleaf engine before opening a disc.");
         var capabilities = Capabilities();
         if (bd && !capabilities.Bluray || dvd && !capabilities.Dvd)
-            throw new NotSupportedException($"{(bd ? "Blu-ray" : "DVD")} playback is not available in the loaded FFmpeg build.");
-        if (dvd && root.Contains('&')) throw new ArgumentException("DVD paths containing & are not supported with format options.");
+            throw new NotSupportedException($"불러온 FFmpeg 빌드에서 {(bd ? "Blu-ray" : "DVD")} 재생을 사용할 수 없습니다.");
+        if (dvd && root.Contains('&')) throw new ArgumentException("&가 들어간 DVD 경로는 형식 옵션과 함께 쓸 수 없습니다.");
         return bd ? BuildBluray(root) : BuildDvd(root);
     }
 
@@ -83,7 +83,7 @@ public static class FlyleafDiscInput
         string key = bd ? "playlist=" : "title=";
         foreach (var option in options.Split('&'))
             if (option.StartsWith(key, StringComparison.Ordinal) && int.TryParse(option.AsSpan(key.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) && number >= (bd ? 0 : 1))
-                return result + (bd ? " · Playlist " + number.ToString("D5", CultureInfo.InvariantCulture) : " · Title " + number.ToString(CultureInfo.InvariantCulture));
+                return result + (bd ? " · 재생목록 " + number.ToString("D5", CultureInfo.InvariantCulture) : " · 타이틀 " + number.ToString(CultureInfo.InvariantCulture));
         return result;
     }
 }

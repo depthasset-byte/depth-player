@@ -37,7 +37,7 @@ public static class FlyleafColorPicker
         button.Padding = new Thickness(4);
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
         button.Margin = new Thickness(6, 0, 0, 0);
-        var label = $"Choose {title.ToLowerInvariant()}";
+        var label = $"{title} 선택";
         button.ToolTip = label;
         AutomationProperties.SetName(button, label);
         return button;

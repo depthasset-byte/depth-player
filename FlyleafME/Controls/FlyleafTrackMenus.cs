@@ -24,10 +24,10 @@ internal static class FlyleafTrackMenus
                 player.Video.IsOpened && stream.Enabled, () => player.OpenAsync(stream));
 
         if (source is not { ExternalVideoStreams.Count: > 0 }) return;
-        var external = FlyleafMenuItems.Group(menu, "External");
+        var external = FlyleafMenuItems.Group(menu, "외부");
         foreach (var stream in source.ExternalVideoStreams)
         {
-            var label = VideoTrackLabel($"Track {stream.Index + 1}", stream.Height, stream.Codec, protocol: stream.Protocol);
+            var label = VideoTrackLabel($"트랙 {stream.Index + 1}", stream.Height, stream.Codec, protocol: stream.Protocol);
             Add(external, label, player.Video.IsOpened && ReferenceEquals(source.ExternalVideoStream, stream),
                 () => player.OpenAsync(stream));
         }
@@ -50,9 +50,9 @@ internal static class FlyleafTrackMenus
                 player.Audio.IsOpened && stream.Enabled, () => player.OpenAsync(stream));
 
         if (source is not { ExternalAudioStreams.Count: > 0 }) return;
-        var external = FlyleafMenuItems.Group(menu, "External");
+        var external = FlyleafMenuItems.Group(menu, "외부");
         foreach (var stream in source.ExternalAudioStreams)
-            Add(external, TrackLabel($"Track {stream.Index + 1}", stream.Language, null, stream.Codec),
+            Add(external, TrackLabel($"트랙 {stream.Index + 1}", stream.Language, null, stream.Codec),
                 player.Audio.IsOpened && ReferenceEquals(source.ExternalAudioStream, stream), () => player.OpenAsync(stream));
     }
 
@@ -73,9 +73,9 @@ internal static class FlyleafTrackMenus
                 player.Subtitles.IsOpened && stream.Enabled, () => player.OpenAsync(stream));
 
         if (source is not { ExternalSubtitlesStreams.Count: > 0 }) return;
-        var external = FlyleafMenuItems.Group(menu, "External");
+        var external = FlyleafMenuItems.Group(menu, "외부");
         foreach (var stream in source.ExternalSubtitlesStreams)
-            Add(external, TrackLabel($"Track {stream.Index + 1}", stream.Language, stream.Title, stream.Codec),
+            Add(external, TrackLabel($"트랙 {stream.Index + 1}", stream.Language, stream.Title, stream.Codec),
                 player.Subtitles.IsOpened && ReferenceEquals(source.ExternalSubtitlesStream, stream), () => player.OpenAsync(stream));
     }
 
@@ -86,7 +86,7 @@ internal static class FlyleafTrackMenus
     internal static string TrackLabel(string? index, Language? language, string? title, string? codec)
     {
         string? name = language?.ToString();
-        if (string.IsNullOrWhiteSpace(name)) name = "Unknown";
+        if (string.IsNullOrWhiteSpace(name)) name = "알 수 없음";
         return string.Join(" · ", new[] { index, name, title, codec }
             .Where(part => !string.IsNullOrWhiteSpace(part)));
     }

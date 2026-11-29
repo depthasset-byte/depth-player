@@ -45,7 +45,7 @@ public sealed class FlyleafSettingsPanel : Grid
     readonly StackPanel rail = new();
     readonly Grid sidebar = new();
     readonly FlyleafSettingsBranding sidebarBranding = new(false), compactBranding = new(true);
-    readonly Button compact = Button("Settings ▾");
+    readonly Button compact = Button("설정 ▾");
     readonly ContentControl content = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Left };
     readonly ScrollViewer pageScroll;
     readonly TextBox search = new() { Padding = new Thickness(9, 5, 9, 5) };
@@ -80,13 +80,13 @@ public sealed class FlyleafSettingsPanel : Grid
         var searchRow = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         searchRow.ColumnDefinitions.Add(new()); searchRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         search.SetResourceReference(StyleProperty, "FlyleafME.InputStyle");
-        AutomationProperties.SetName(search, "Search settings");
+        AutomationProperties.SetName(search, "설정 검색");
         searchRow.Children.Add(search);
-        var placeholder = Text("Search settings…", true);
+        var placeholder = Text("설정 검색…", true);
         placeholder.Margin = new Thickness(10, 0, 0, 0); placeholder.VerticalAlignment = VerticalAlignment.Center;
         placeholder.IsHitTestVisible = false; searchRow.Children.Add(placeholder);
         var clear = Button("×"); clear.Margin = new Thickness(5, 0, 0, 0); clear.MinWidth = 32;
-        clear.ToolTip = "Clear settings search"; AutomationProperties.SetName(clear, "Clear settings search");
+        clear.ToolTip = "설정 검색 지우기"; AutomationProperties.SetName(clear, "설정 검색 지우기");
         clear.Visibility = Visibility.Collapsed; SetColumn(clear, 1); searchRow.Children.Add(clear);
         clear.Click += (_, _) => { search.Clear(); search.Focus(); };
         search.TextChanged += (_, _) =>
@@ -127,14 +127,14 @@ public sealed class FlyleafSettingsPanel : Grid
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Visibility = Visibility.Collapsed, Padding = pageScroll.Padding };
         SetRow(searchScroll, 1); SetColumn(searchScroll, 1); Children.Add(searchScroll);
         SetRow(compactBranding, 2); SetColumnSpan(compactBranding, 2); Children.Add(compactBranding);
-        Pages.Add(new("playback", "Playback", context => new FlyleafPlaybackSettings { Context = context }) { IndexOptions = true });
-        Pages.Add(new("audio", "Audio", context => new FlyleafAudioSettings { Context = context }) { IndexOptions = true });
-        Pages.Add(new("video", "Video", context => new FlyleafVideoSettings { Context = context }) { IndexOptions = true });
-        Pages.Add(new("subtitles", "Subtitles", context => new FlyleafSubtitlesSettings { Context = context }) { IndexOptions = true });
-        Pages.Add(new("demuxer", "Demuxer", context => new FlyleafDemuxerSettings { Context = context }) { IndexOptions = true });
-        Pages.Add(new("plugins", "Plugins", context => new FlyleafPluginSettings { Context = context })
+        Pages.Add(new("playback", "재생", context => new FlyleafPlaybackSettings { Context = context }) { IndexOptions = true });
+        Pages.Add(new("audio", "오디오", context => new FlyleafAudioSettings { Context = context }) { IndexOptions = true });
+        Pages.Add(new("video", "영상", context => new FlyleafVideoSettings { Context = context }) { IndexOptions = true });
+        Pages.Add(new("subtitles", "자막", context => new FlyleafSubtitlesSettings { Context = context }) { IndexOptions = true });
+        Pages.Add(new("demuxer", "디먹서", context => new FlyleafDemuxerSettings { Context = context }) { IndexOptions = true });
+        Pages.Add(new("plugins", "플러그인", context => new FlyleafPluginSettings { Context = context })
         { IndexOptions = true, IsAvailable = context => context.Player != null && Engine.Plugins.Types.Values.Any(t => context.Player.Config.Plugins.TryGetValue(t.Name, out var options) && options.Count > 0) });
-        Pages.Add(new("keybindings", "Bindings", context => new FlyleafKeybindingsSettings { Context = context, CustomDefaults = CustomKeybindingDefaults }) { IndexOptions = true });
+        Pages.Add(new("keybindings", "단축키", context => new FlyleafKeybindingsSettings { Context = context, CustomDefaults = CustomKeybindingDefaults }) { IndexOptions = true });
         Pages.CollectionChanged += PagesChanged;
         compact.Click += (_, _) => ShowCategories();
         SizeChanged += (_, _) => UpdateLayoutMode();
@@ -215,7 +215,7 @@ public sealed class FlyleafSettingsPanel : Grid
     void ShowSelected()
     {
         if (categoryMenu != null) categoryMenu.IsOpen = false;
-        compact.Content = (selected?.Title ?? "Settings") + " ▾";
+        compact.Content = (selected?.Title ?? "설정") + " ▾";
         if (selected == shownPage && Context == shownContext) return;
         shownPage = selected; shownContext = Context;
         content.Content = selected != null && Context != null ? selected.CreateEditor(Context) : null;
@@ -292,7 +292,7 @@ public sealed class FlyleafSettingsPanel : Grid
             firstResult ??= button;
             searchItems.Children.Add(button);
         }
-        if (firstResult == null) searchItems.Children.Add(Text("No settings found.", true));
+        if (firstResult == null) searchItems.Children.Add(Text("일치하는 설정이 없습니다.", true));
         searchScroll.ScrollToTop();
 
         int Rank(SearchResult result)

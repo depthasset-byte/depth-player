@@ -12,7 +12,7 @@ internal sealed class FlyleafInputDialog : FlyleafModalDialog
         Input.SetResourceReference(StyleProperty, "FlyleafME.InputStyle");
 
         var accept = FlyleafPanelUI.Button(acceptLabel); accept.IsDefault = true;
-        var cancel = FlyleafPanelUI.Button("Cancel"); cancel.IsCancel = true; cancel.Margin = new Thickness(8, 0, 0, 0);
+        var cancel = FlyleafPanelUI.Button("취소"); cancel.IsCancel = true; cancel.Margin = new Thickness(8, 0, 0, 0);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(accept); actions.Children.Add(cancel);
         var body = new StackPanel { Margin = new Thickness(18) };

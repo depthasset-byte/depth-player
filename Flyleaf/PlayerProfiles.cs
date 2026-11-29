@@ -25,7 +25,7 @@ internal sealed class PlayerProfiles
 
     public PlayerProfiles(Config factoryPlayer, Document? saved = null)
     {
-        factory = new(Guid.Empty, "Factory defaults", Snapshot(factoryPlayer), new());
+        factory = new(Guid.Empty, "출고 기본값", Snapshot(factoryPlayer), new());
         if (saved != null)
         {
             Validate(saved);
@@ -33,7 +33,7 @@ internal sealed class PlayerProfiles
             return;
         }
 
-        var initial = new Profile(Guid.NewGuid(), "Default", (JsonObject)factory.Configuration.DeepClone(), factory.Presentation.Clone());
+        var initial = new Profile(Guid.NewGuid(), "기본", (JsonObject)factory.Configuration.DeepClone(), factory.Presentation.Clone());
         document = new(initial.Id, null, [initial]);
         Validate(document);
     }
@@ -154,14 +154,14 @@ internal sealed class PlayerProfiles
     string RequireName(string name, Guid? except = null)
     {
         name = name.Trim();
-        if (!ValidName(name)) throw new ArgumentException("Enter a name of 1–64 characters. Factory defaults is reserved.");
+        if (!ValidName(name)) throw new ArgumentException("이름은 1–64자로 입력하세요. \"출고 기본값\"은 쓸 수 없습니다.");
         if (document.Profiles.Any(p => p.Id != except && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
-            throw new ArgumentException("A profile with that name already exists.");
+            throw new ArgumentException("같은 이름의 프로필이 이미 있습니다.");
         return name;
     }
 
     static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= 64
-        && !name.Any(char.IsControl) && !string.Equals(name, "Factory defaults", StringComparison.OrdinalIgnoreCase);
+        && !name.Any(char.IsControl) && !string.Equals(name, "출고 기본값", StringComparison.OrdinalIgnoreCase);
 
     void Validate(Document candidate)
     {
@@ -171,14 +171,14 @@ internal sealed class PlayerProfiles
             || candidate.Profiles.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != candidate.Profiles.Length
             || !candidate.Profiles.Any(p => p.Id == candidate.Selected)
             || candidate.ResetSource is { } source && !candidate.Profiles.Any(p => p.Id == source))
-            throw new JsonException("Invalid profile document.");
+            throw new JsonException("프로필 문서가 올바르지 않습니다.");
 
         var selected = candidate.Profiles.Single(p => p.Id == candidate.Selected);
         ReadPlayer(selected);
     }
 
     Profile Find(Guid id) => document.Profiles.SingleOrDefault(p => p.Id == id)
-        ?? throw new JsonException("The selected profile does not exist.");
+        ?? throw new JsonException("선택한 프로필이 없습니다.");
 
     void Update(Profile profile) =>
         document = document with { Profiles = document.Profiles.Select(p => p.Id == profile.Id ? profile : p).ToArray() };

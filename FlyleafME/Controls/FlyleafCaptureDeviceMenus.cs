@@ -9,8 +9,8 @@ internal static class FlyleafCaptureDeviceMenus
     internal static void Populate(ItemsControl menu, bool video, Func<bool> canOpen, Action<string> open)
     {
         menu.Items.Clear();
-        if (!canOpen()) { Add(menu, "Capture input unavailable", null); return; }
-        if (!video && Engine.Config.DisableAudio) { Add(menu, "Audio engine is disabled", null); return; }
+        if (!canOpen()) { Add(menu, "캡처 입력을 사용할 수 없음", null); return; }
+        if (!video && Engine.Config.DisableAudio) { Add(menu, "오디오 엔진이 꺼져 있음", null); return; }
 
         void AddInput(ItemsControl parent, string label, string? url) =>
             Add(parent, label, string.IsNullOrWhiteSpace(url) ? null : () => { if (canOpen()) open(url); });
@@ -31,7 +31,7 @@ internal static class FlyleafCaptureDeviceMenus
                     var group = Group(menu, device.FriendlyName);
                     if (!string.IsNullOrWhiteSpace(device.Url))
                     {
-                        AddInput(group, "Default format", device.Url);
+                        AddInput(group, "기본 형식", device.Url);
                         Separator(group);
                     }
                     foreach (var format in formats) AddInput(group, format.ToString(), format.Url);
@@ -43,12 +43,12 @@ internal static class FlyleafCaptureDeviceMenus
                 foreach (var device in Engine.Audio.CapDevices) AddInput(menu, device.FriendlyName, device.Url);
             }
 
-            if (!menu.HasItems) Add(menu, "No capture devices found", null);
+            if (!menu.HasItems) Add(menu, "캡처 장치 없음", null);
         }
         catch (Exception ex)
         {
             menu.Items.Clear();
-            Add(menu, "Unable to enumerate capture devices", null).ToolTip = ex.Message;
+            Add(menu, "캡처 장치 목록을 가져올 수 없음", null).ToolTip = ex.Message;
         }
     }
 }

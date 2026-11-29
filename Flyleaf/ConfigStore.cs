@@ -61,7 +61,7 @@ internal sealed class ConfigStore(string directory)
             document.Application == null ||
             document.Engine == null ||
             document.Profiles == null)
-            throw new JsonException("Invalid application configuration.");
+            throw new JsonException("프로그램 설정이 올바르지 않습니다.");
     
         return document;
     }
@@ -101,7 +101,7 @@ internal sealed class ConfigStore(string directory)
 
     T? Load<T>(string path, Func<string, T?> read) where T : class
     {
-        try { return read(File.ReadAllText(path)) ?? throw new JsonException("Missing configuration."); }
+        try { return read(File.ReadAllText(path)) ?? throw new JsonException("설정이 없습니다."); }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
         catch (Exception ex) when (IsSettingsError(ex))

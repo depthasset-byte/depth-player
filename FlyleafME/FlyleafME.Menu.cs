@@ -19,7 +19,7 @@ public partial class FlyleafME
     public event EventHandler? SettingsRequested;
     public event EventHandler<FlyleafPlaylistActionEventArgs>? PlaylistActionRequested;
     public static readonly DependencyProperty PlaylistStatusProperty = DependencyProperty.Register(
-        nameof(PlaylistStatus), typeof(string), typeof(FlyleafME), new PropertyMetadata("Queue"));
+        nameof(PlaylistStatus), typeof(string), typeof(FlyleafME), new PropertyMetadata("재생목록"));
     public string PlaylistStatus { get => (string)GetValue(PlaylistStatusProperty); set => SetValue(PlaylistStatusProperty, value); }
     public static readonly DependencyProperty PlaylistActionsAvailableProperty = DependencyProperty.Register(
         nameof(PlaylistActionsAvailable), typeof(bool), typeof(FlyleafME), new PropertyMetadata(false));
@@ -35,47 +35,47 @@ public partial class FlyleafME
     internal void AddFolderMenuItem(ItemsControl menu)
     {
         if (CanOfferFolderImport)
-            Add(menu, "Add folder…", PlaylistActionsAvailable ? () => RequestPlaylistAction(FlyleafPlaylistAction.AddFolder) : null);
+            Add(menu, "폴더 추가…", PlaylistActionsAvailable ? () => RequestPlaylistAction(FlyleafPlaylistAction.AddFolder) : null);
     }
     bool CanChangeQueue => !disposed && (!HasPlaylistActionHandler || PlaylistActionsAvailable);
     internal void AddOpenQueueMenuItems(ItemsControl menu, bool directInput = false)
     {
-        Add(menu, "Open files…", CanChangeQueue ? () =>
+        Add(menu, "파일 열기…", CanChangeQueue ? () =>
         {
             if (directInput) OpenFile();
             else if (HasPlaylistActionHandler) RequestPlaylistAction(FlyleafPlaylistAction.Open);
             else PickQueueFiles(false);
         } : null);
         if (CanOfferFolderImport)
-            Add(menu, "Open folder…", CanChangeQueue ? () => RequestPlaylistAction(FlyleafPlaylistAction.OpenFolder) : null);
-        Add(menu, "Open URL…", CanChangeQueue ? () =>
+            Add(menu, "폴더 열기…", CanChangeQueue ? () => RequestPlaylistAction(FlyleafPlaylistAction.OpenFolder) : null);
+        Add(menu, "주소 열기…", CanChangeQueue ? () =>
         {
             if (directInput) OpenUrl();
             else if (HasPlaylistActionHandler) RequestPlaylistAction(FlyleafPlaylistAction.OpenUrl);
             else PromptQueueUrl(false);
         } : null);
-        Add(menu, "Open disc…", CanOpenDisc ? () => OpenDisc(false, directInput) : null);
-        Add(menu, "Paste", CanChangeQueue ? () => PasteMenuInput(false, directInput) : null);
+        Add(menu, "디스크 열기…", CanOpenDisc ? () => OpenDisc(false, directInput) : null);
+        Add(menu, "붙여넣기", CanChangeQueue ? () => PasteMenuInput(false, directInput) : null);
     }
     internal void AddAppendQueueMenuItems(ItemsControl menu)
     {
-        Add(menu, "Add files…", CanChangeQueue ? () =>
+        Add(menu, "파일 추가…", CanChangeQueue ? () =>
         {
             if (HasPlaylistActionHandler) RequestPlaylistAction(FlyleafPlaylistAction.Add);
             else PickQueueFiles(true);
         } : null);
         AddFolderMenuItem(menu);
-        Add(menu, "Add URL…", CanChangeQueue ? () =>
+        Add(menu, "주소 추가…", CanChangeQueue ? () =>
         {
             if (HasPlaylistActionHandler) RequestPlaylistAction(FlyleafPlaylistAction.AddUrl);
             else PromptQueueUrl(true);
         } : null);
-        Add(menu, "Add disc…", CanOpenDisc ? () => OpenDisc(true) : null);
-        Add(menu, "Paste", CanChangeQueue ? () => PasteMenuInput(true) : null);
+        Add(menu, "디스크 추가…", CanOpenDisc ? () => OpenDisc(true) : null);
+        Add(menu, "붙여넣기", CanChangeQueue ? () => PasteMenuInput(true) : null);
     }
     void AddNewQueueMenuItem(ItemsControl menu)
     {
-        Add(menu, "New queue", CanChangeQueue ? () =>
+        Add(menu, "새 재생목록", CanChangeQueue ? () =>
         {
             if (HasPlaylistActionHandler) RequestPlaylistAction(FlyleafPlaylistAction.New);
             else Queue.Clear();
@@ -86,9 +86,9 @@ public partial class FlyleafME
         if (!HasPlaylistActionHandler) return;
         Separator(menu);
         bool canSave = CanChangeQueue;
-        Add(menu, "Save", canSave ? () => RequestPlaylistAction(FlyleafPlaylistAction.Save) : null);
-        Add(menu, "Save as…", canSave ? () => RequestPlaylistAction(FlyleafPlaylistAction.SaveAs) : null);
-        Add(menu, "Export…", canSave ? () => RequestPlaylistAction(FlyleafPlaylistAction.Export) : null);
+        Add(menu, "저장", canSave ? () => RequestPlaylistAction(FlyleafPlaylistAction.Save) : null);
+        Add(menu, "다른 이름으로 저장…", canSave ? () => RequestPlaylistAction(FlyleafPlaylistAction.SaveAs) : null);
+        Add(menu, "내보내기…", canSave ? () => RequestPlaylistAction(FlyleafPlaylistAction.Export) : null);
     }
     internal void AddQueueMenuItems(ItemsControl menu)
     {
@@ -143,41 +143,41 @@ public partial class FlyleafME
         menu.Opened += (_, _) => activity = FlyleafPopupActivity.Hold(target);
         menu.Closed += (_, _) => { activity?.Dispose(); activity = null; if (ReferenceEquals(generalMenu, menu)) generalMenu = null; };
 
-        var input = Group(menu, "Input");
+        var input = Group(menu, "입력");
         AddOpenQueueMenuItems(input, directInput: true);
         Separator(input);
-        Add(input, "Copy original input", !string.IsNullOrEmpty(target?.Playlist.Url) ? () =>
+        Add(input, "원본 입력 복사", !string.IsNullOrEmpty(target?.Playlist.Url) ? () =>
         {
             if (CurrentInput()) { try { target!.CopyToClipboard(); } catch (Exception ex) { MenuError(ex); } }
         } : null);
-        Add(input, "Copy current item", !string.IsNullOrEmpty(source?.DirectUrl) ? () =>
+        Add(input, "현재 항목 복사", !string.IsNullOrEmpty(source?.DirectUrl) ? () =>
         {
             if (CurrentInput()) { try { target!.CopyItemToClipboard(); } catch (Exception ex) { MenuError(ex); } }
         } : null);
         Separator(input);
-        Add(input, "Close input", Current() && (target!.CanPlay || target.Status == Status.Opening || target.Playlist.Url != null || target.Playlist.IOStream != null)
+        Add(input, "입력 닫기", Current() && (target!.CanPlay || target.Status == Status.Opening || target.Playlist.Url != null || target.Playlist.IOStream != null)
             ? () => RunMenuAction(target!, p => p.Stop()) : null);
 
-        var queue = Group(menu, "Queue");
+        var queue = Group(menu, "재생목록");
         AddNewQueueMenuItem(queue);
-        AddAppendQueueMenuItems(Group(queue, "Add"));
+        AddAppendQueueMenuItems(Group(queue, "추가"));
         Separator(queue);
-        Add(queue, "Previous item", Queue.CanPrevious ? () => Queue.Previous() : null);
-        Add(queue, "Next item", Queue.CanNext ? () => Queue.Next() : null);
-        Add(queue, "Search queue…", CanSearchQueue ? () => { Dispatcher.BeginInvoke(new Action(ShowQueueSearch)); } : null).InputGestureText = QueueSearchShortcut ?? "";
+        Add(queue, "이전 항목", Queue.CanPrevious ? () => Queue.Previous() : null);
+        Add(queue, "다음 항목", Queue.CanNext ? () => Queue.Next() : null);
+        Add(queue, "재생목록 검색…", CanSearchQueue ? () => { Dispatcher.BeginInvoke(new Action(ShowQueueSearch)); } : null).InputGestureText = QueueSearchShortcut ?? "";
         Separator(queue);
         if (Queue.Sources.Count >= 2)
         {
-            FlyleafMenuItems.QueueSort(Group(queue, "Sort"), Queue, () => !disposed);
-            Add(queue, "Shuffle", () => { Queue.ShuffleItems(); ShowOSD("Queue shuffled"); });
+            FlyleafMenuItems.QueueSort(Group(queue, "정렬"), Queue, () => !disposed);
+            Add(queue, "무작위로 섞기", () => { Queue.ShuffleItems(); ShowOSD("재생목록을 섞었습니다"); });
             Separator(queue);
         }
-        Add(queue, "Auto-next", () => Queue.AutoAdvance = !Queue.AutoAdvance, Queue.AutoAdvance).IsCheckable = true;
-        Add(queue, "Repeat queue", () => Queue.Repeat = !Queue.Repeat, Queue.Repeat).IsCheckable = true;
+        Add(queue, "자동으로 다음 항목", () => Queue.AutoAdvance = !Queue.AutoAdvance, Queue.AutoAdvance).IsCheckable = true;
+        Add(queue, "재생목록 반복", () => Queue.Repeat = !Queue.Repeat, Queue.Repeat).IsCheckable = true;
         PanelLink(queue, "queue");
 
-        var playback = Group(menu, "Playback");
-        var speeds = Group(playback, "Speed");
+        var playback = Group(menu, "재생");
+        var speeds = Group(playback, "재생 속도");
         speeds.IsEnabled = FlyleafPlaybackActions.CanPlay(target);
         if (target != null)
         {
@@ -185,7 +185,7 @@ public partial class FlyleafME
             FlyleafMenuItems.Modes(playback, target, Current);
         }
         Separator(playback);
-        var chapters = Group(playback, "Chapters");
+        var chapters = Group(playback, "챕터");
         if (FlyleafPlaybackActions.CanPlay(target) && target?.Chapters is { Count: > 0 } choices)
             foreach (var chapter in choices)
                 Add(chapters, $"{FlyleafPlaybackBar.FormatTime(Math.Max(0, chapter.StartTime))} · {chapter.Title}", () =>
@@ -193,14 +193,14 @@ public partial class FlyleafME
                     if (CurrentInput()) RunMenuAction(target, p => { if (p.Chapters.Contains(chapter)) p.SeekToChapter(chapter); });
                 });
         else chapters.IsEnabled = false;
-        var frames = Group(playback, "Frame stepping");
+        var frames = Group(playback, "프레임 단위 이동");
         frames.IsEnabled = FlyleafPlaybackActions.CanStep(target);
-        Add(frames, "Previous frame", () => RunMenuAction(target!, p => { if (FlyleafPlaybackActions.CanStep(p)) p.ShowFramePrev(); }));
-        Add(frames, "Next frame", () => RunMenuAction(target!, p => { if (FlyleafPlaybackActions.CanStep(p)) p.ShowFrameNext(); }));
+        Add(frames, "이전 프레임", () => RunMenuAction(target!, p => { if (FlyleafPlaybackActions.CanStep(p)) p.ShowFramePrev(); }));
+        Add(frames, "다음 프레임", () => RunMenuAction(target!, p => { if (FlyleafPlaybackActions.CanStep(p)) p.ShowFrameNext(); }));
         PanelLink(playback, "playback");
 
-        var video = Group(menu, "Video");
-        Add(video, "Enabled", Current() ? () => RunMenuAction(target!, p => p.Video.Toggle()) : null, target?.Video.Enabled == true);
+        var video = Group(menu, "영상");
+        Add(video, "사용", Current() ? () => RunMenuAction(target!, p => p.Video.Toggle()) : null, target?.Video.Enabled == true);
         AddCaptureDeviceMenu(video, target, video: true);
         var renderer = target?.Renderer;
         bool canFrame = Current() && target!.Video.IsOpened && renderer is { Disposed: false };
@@ -214,7 +214,7 @@ public partial class FlyleafME
         if (CurrentInput() && target is { Video.IsOpened: true })
         {
             var config = target.Config.Video;
-            Add(video, "Super Resolution", () =>
+            Add(video, "초해상도(Super Resolution)", () =>
             {
                 if (!CurrentInput() || !target.Video.IsOpened) return;
                 try
@@ -226,60 +226,60 @@ public partial class FlyleafME
             }, config.SuperResolution);
         }
         Separator(video);
-        var size = Group(video, "Size");
+        var size = Group(video, "크기");
         size.IsEnabled = canFrame;
-        Add(size, "Fit to window", canFrame ? () => ChangeFraming(r => r.SetOriginalSize(false)) : null, renderer?.OriginalSize == false);
-        Add(size, "Original size", canFrame ? () => ChangeFraming(r => r.SetOriginalSize(true)) : null, renderer?.OriginalSize == true);
-        var aspect = Group(video, "Aspect ratio");
+        Add(size, "창에 맞춤", canFrame ? () => ChangeFraming(r => r.SetOriginalSize(false)) : null, renderer?.OriginalSize == false);
+        Add(size, "원본 크기", canFrame ? () => ChangeFraming(r => r.SetOriginalSize(true)) : null, renderer?.OriginalSize == true);
+        var aspect = Group(video, "화면 비율");
         aspect.IsEnabled = canFrame && renderer?.OriginalSize == false;
         foreach (var ratio in AspectRatio.AspectRatios.Where(ratio => ratio != AspectRatio.Custom))
             Add(aspect, ratio.ToString(), canFrame ? () => ChangeFraming(r => r.AspectRatio = ratio) : null, renderer?.AspectRatio == ratio);
-        Add(video, "Rotate left 90°", canFrame ? () => ChangeFraming(r => r.RotateLeft()) : null);
-        Add(video, "Rotate right 90°", canFrame ? () => ChangeFraming(r => r.RotateRight()) : null);
-        Add(video, "Reset framing", canFrame ? () => ChangeFraming(r => r.ResetViewport()) : null);
+        Add(video, "왼쪽으로 90° 회전", canFrame ? () => ChangeFraming(r => r.RotateLeft()) : null);
+        Add(video, "오른쪽으로 90° 회전", canFrame ? () => ChangeFraming(r => r.RotateRight()) : null);
+        Add(video, "화면 배치 초기화", canFrame ? () => ChangeFraming(r => r.ResetViewport()) : null);
         Separator(video);
-        Add(video, "Take snapshot", canFrame && target!.CanPlay ? () =>
+        Add(video, "스크린샷 찍기", canFrame && target!.CanPlay ? () =>
         {
             if (CurrentInput()) RunMenuAction(target, p => { if (p.Video.IsOpened) p.TakeSnapshotToFile(); });
         } : null);
         if (Current()) FlyleafTrackMenus.AddVideoTracks(video, target!, Current);
         PanelLink(video, "video");
 
-        var audio = Group(menu, "Audio");
-        Add(audio, "Enabled", Current() ? () => { if (Current()) RunMenuAction(target!, p => p.Audio.Toggle()); } : null, target?.Audio.Enabled == true);
-        Add(audio, "Mute", Current() ? () => { if (Current()) target!.Audio.Mute = !target.Audio.Mute; } : null, target?.Audio.Mute == true);
+        var audio = Group(menu, "오디오");
+        Add(audio, "사용", Current() ? () => { if (Current()) RunMenuAction(target!, p => p.Audio.Toggle()); } : null, target?.Audio.Enabled == true);
+        Add(audio, "음소거", Current() ? () => { if (Current()) target!.Audio.Mute = !target.Audio.Mute; } : null, target?.Audio.Mute == true);
         Separator(audio);
         AddCaptureDeviceMenu(audio, target, video: false);
-        var devices = Group(audio, "Output device");
+        var devices = Group(audio, "출력 장치");
         if (Current())
             foreach (var endpoint in Engine.Audio.Devices)
                 Add(devices, endpoint.Name, () => { if (Current()) target!.Audio.Device = endpoint; }, endpoint.Id == target!.Audio.Device?.Id);
         else devices.IsEnabled = false;
-        Add(audio, "Reset delay", target?.Audio.IsOpened == true ? () => RunMenuAction(target, p => p.Audio.Delay = 0) : null);
+        Add(audio, "싱크 초기화", target?.Audio.IsOpened == true ? () => RunMenuAction(target, p => p.Audio.Delay = 0) : null);
         if (Current()) FlyleafTrackMenus.AddAudioTracks(audio, target!, Current);
         PanelLink(audio, "audio");
 
-        var subtitles = Group(menu, "Subtitles");
-        Add(subtitles, "Enabled", Current() ? () => RunMenuAction(target!, p => p.Subtitles.Toggle()) : null, target?.Subtitles.Enabled == true);
-        Add(subtitles, "Reset delay", target?.Subtitles.IsOpened == true ? () => RunMenuAction(target, p => p.Subtitles.Delay = 0) : null);
+        var subtitles = Group(menu, "자막");
+        Add(subtitles, "사용", Current() ? () => RunMenuAction(target!, p => p.Subtitles.Toggle()) : null, target?.Subtitles.Enabled == true);
+        Add(subtitles, "싱크 초기화", target?.Subtitles.IsOpened == true ? () => RunMenuAction(target, p => p.Subtitles.Delay = 0) : null);
         if (Current()) FlyleafTrackMenus.AddSubtitleTracks(subtitles, target!, Current);
         PanelLink(subtitles, "subtitles");
 
-        var information = Group(menu, "Media information");
-        Add(information, "Show debug overlay", () => Information.ShowDebugOverlay = !Information.ShowDebugOverlay, Information.ShowDebugOverlay);
+        var information = Group(menu, "미디어 정보");
+        Add(information, "디버그 오버레이 표시", () => Information.ShowDebugOverlay = !Information.ShowDebugOverlay, Information.ShowDebugOverlay);
         PanelLink(information, "information");
         MenuBuilding?.Invoke(this, new FlyleafMenuBuildingEventArgs(menu));
         Separator(menu);
-        Add(menu, IsFullScreen ? "Exit fullscreen" : "Fullscreen", () => SetCurrentValue(IsFullScreenProperty, !IsFullScreen));
-        if (panelDefinitions.ContainsKey("settings")) Add(menu, "Settings…", () => ShowPanel("settings"));
-        else if (SettingsRequested != null) Add(menu, "Settings…", () => SettingsRequested?.Invoke(this, EventArgs.Empty));
+        Add(menu, IsFullScreen ? "전체 화면 끝내기" : "전체 화면", () => SetCurrentValue(IsFullScreenProperty, !IsFullScreen));
+        if (panelDefinitions.ContainsKey("settings")) Add(menu, "설정…", () => ShowPanel("settings"));
+        else if (SettingsRequested != null) Add(menu, "설정…", () => SettingsRequested?.Invoke(this, EventArgs.Empty));
         return menu;
     }
     void PanelLink(ItemsControl menu, string id)
     {
         if (!panelDefinitions.ContainsKey(id)) return;
         if (menu.Items.Count > 0) Separator(menu);
-        Add(menu, "Open panel…", () => Dispatcher.BeginInvoke(new Action(() => { if (!disposed && IsLoaded && panelDefinitions.ContainsKey(id)) ShowPanel(id); })));
+        Add(menu, "패널 열기…", () => Dispatcher.BeginInvoke(new Action(() => { if (!disposed && IsLoaded && panelDefinitions.ContainsKey(id)) ShowPanel(id); })));
     }
     async void RunMenuAction(Player target, Action<Player> action)
     {
@@ -304,21 +304,21 @@ public partial class FlyleafME
     }
     void AddCaptureDeviceMenu(ItemsControl menu, Player? target, bool video)
     {
-        var group = Group(menu, "Capture devices");
+        var group = Group(menu, "캡처 장치");
         group.IsEnabled = CanOpenCaptureDevice(target);
-        Add(group, "Loading devices…", null);
+        Add(group, "장치 불러오는 중…", null);
         group.SubmenuOpened += (_, e) =>
         {
             if (ReferenceEquals(e.Source, group)) PopulateCaptureDeviceMenu(group, target, video);
         };
     }
-    void MenuError(Exception error) => MessageBox.Show(Window.GetWindow(this), error.Message, "Media action", MessageBoxButton.OK, MessageBoxImage.Error);
+    void MenuError(Exception error) => MessageBox.Show(Window.GetWindow(this), error.Message, "미디어 작업", MessageBoxButton.OK, MessageBoxImage.Error);
     /// <summary>Shows a file picker and routes single inputs or batches through the corresponding open event.</summary>
     public void OpenFile()
     {
         Dispatcher.VerifyAccess(); ObjectDisposedException.ThrowIf(disposed, this);
         var openFiles = OpenFilesRequested;
-        var dialog = new OpenFileDialog { Title = "Open files", Filter = "All files|*.*", Multiselect = openFiles != null };
+        var dialog = new OpenFileDialog { Title = "파일 열기", Filter = "모든 파일|*.*", Multiselect = openFiles != null };
         using var activity = FlyleafPopupActivity.Hold(Player);
         if (dialog.ShowDialog(Window.GetWindow(this)) != true || disposed) return;
         try
@@ -331,7 +331,7 @@ public partial class FlyleafME
     }
     void OpenUrl()
     {
-        var input = PromptForInput("Open URL", "Media URL");
+        var input = PromptForInput("주소 열기", "미디어 주소");
         if (input != null) try { OpenInput(input); } catch (Exception ex) { MenuError(ex); }
     }
     /// <summary>Opens a media input or files copied to the clipboard through the normal input policy.</summary>
@@ -355,7 +355,7 @@ public partial class FlyleafME
     void PickQueueFiles(bool append)
     {
         if (!CanChangeQueue) return;
-        var dialog = new OpenFileDialog { Title = append ? "Add files" : "Open files", Filter = "All files|*.*", Multiselect = true };
+        var dialog = new OpenFileDialog { Title = append ? "파일 추가" : "파일 열기", Filter = "모든 파일|*.*", Multiselect = true };
         using var activity = FlyleafPopupActivity.Hold(Player);
         if (dialog.ShowDialog(Window.GetWindow(this)) != true || disposed) return;
         try { ApplyQueueInputs(dialog.FileNames, append); }
@@ -364,7 +364,7 @@ public partial class FlyleafME
     void PromptQueueUrl(bool append)
     {
         if (!CanChangeQueue) return;
-        var input = PromptForInput(append ? "Add URL" : "Open URL", "Media URL", append ? "Add" : "Open");
+        var input = PromptForInput(append ? "주소 추가" : "주소 열기", "미디어 주소", append ? "추가" : "열기");
         if (!string.IsNullOrWhiteSpace(input))
             try { ApplyQueueInputs([input], append); } catch (Exception ex) { MenuError(ex); }
     }
@@ -375,7 +375,7 @@ public partial class FlyleafME
         if (!append && Queue.Sources.FirstOrDefault() is { } first)
             Queue.Open(first, play: Player?.Config.Playback.AutoPlay == true);
     }
-    public string? PromptForInput(string title, string label, string acceptLabel = "Open")
+    public string? PromptForInput(string title, string label, string acceptLabel = "열기")
     {
         Dispatcher.VerifyAccess(); ObjectDisposedException.ThrowIf(disposed, this);
         using var activity = FlyleafPopupActivity.Hold(Player);

@@ -14,18 +14,18 @@ internal sealed class FileAssociationSettings : StackPanel
     readonly AppConfig config;
     readonly StackPanel customRows = new();
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
-    readonly Button apply = MakeButton("Apply registration");
-    readonly Button windows = MakeButton("Open Windows Default Apps");
+    readonly Button apply = MakeButton("등록 적용");
+    readonly Button windows = MakeButton("Windows 기본 앱 열기");
 
     internal FileAssociationSettings(AppConfig config)
     {
         this.config = config;
-        var title = new TextBlock { Text = "File associations", FontWeight = FontWeights.SemiBold, FontSize = 20 };
+        var title = new TextBlock { Text = "파일 연결", FontWeight = FontWeights.SemiBold, FontSize = 20 };
         title.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.TextBrush");
         Children.Add(title);
         var help = new TextBlock
         {
-            Text = "Choose which extensions offer Su플레이어 in Open with. Set double-click defaults in Windows.",
+            Text = "[연결 프로그램]에 Su플레이어를 표시할 확장자를 고르세요. 더블클릭 시 기본 프로그램은 Windows에서 설정합니다.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8)
         };
         help.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.SecondaryTextBrush");
@@ -47,8 +47,8 @@ internal sealed class FileAssociationSettings : StackPanel
             var selected = rows.Where(row => row.Value.Choice.IsChecked == true).Select(row => row.Key).ToArray();
             FileAssociations.Apply(selected);
             RefreshDefaults();
-            status.Text = selected.Length == 0 ? "Su플레이어’s Open with registration was cleared."
-                : $"Su플레이어 is registered for {selected.Length} extensions. Windows manages the defaults.";
+            status.Text = selected.Length == 0 ? "Su플레이어의 [연결 프로그램] 등록을 해제했습니다."
+                : $"확장자 {selected.Length}개에 Su플레이어를 등록했습니다. 기본 프로그램은 Windows가 관리합니다.";
         });
         windows.Click += (_, _) => Run(FileAssociations.OpenWindowsDefaults);
         Loaded += (_, _) =>
@@ -73,8 +73,8 @@ internal sealed class FileAssociationSettings : StackPanel
     void AddGroup(string label, string[] extensions)
     {
         var body = new StackPanel();
-        var selectAll = MakeCheckBox("Select all");
-        AutomationProperties.SetName(selectAll, $"Select all {label} extensions");
+        var selectAll = MakeCheckBox("모두 선택");
+        AutomationProperties.SetName(selectAll, $"{label} 확장자 모두 선택");
         selectAll.Margin = new Thickness(0, 0, 0, 6);
         body.Children.Add(selectAll);
         var choices = new WrapPanel();
@@ -119,19 +119,19 @@ internal sealed class FileAssociationSettings : StackPanel
     {
         var body = new StackPanel();
         var line = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var add = MakeButton("Add");
+        var add = MakeButton("추가");
         add.MinWidth = 56;
         add.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(add, Dock.Right);
         line.Children.Add(add);
-        var input = new TextBox { ToolTip = "File extension, e.g. .m2p", MaxLength = 65 };
-        AutomationProperties.SetName(input, "Custom file extension");
+        var input = new TextBox { ToolTip = "파일 확장자 (예: .m2p)", MaxLength = 65 };
+        AutomationProperties.SetName(input, "사용자 지정 파일 확장자");
         input.SetResourceReference(StyleProperty, "FlyleafME.InputStyle");
         line.Children.Add(input);
         body.Children.Add(line);
         body.Children.Add(customRows);
 
-        var group = new Expander { Header = "Custom extensions", Content = body, Margin = new Thickness(0, 8, 0, 0) };
+        var group = new Expander { Header = "사용자 지정 확장자", Content = body, Margin = new Thickness(0, 8, 0, 0) };
         group.SetResourceReference(StyleProperty, "FlyleafME.ExpanderStyle");
         Children.Add(group);
         add.Click += (_, _) => Run(AddExtension);
@@ -146,7 +146,7 @@ internal sealed class FileAssociationSettings : StackPanel
         {
             if (!FileAssociations.TryNormalizeExtension(input.Text, out var extension))
             {
-                status.Text = "Enter one extension using letters, numbers, hyphens or underscores.";
+                status.Text = "영문자, 숫자, 하이픈(-), 밑줄(_)로 된 확장자 하나를 입력하세요.";
                 return;
             }
 
@@ -157,16 +157,16 @@ internal sealed class FileAssociationSettings : StackPanel
             rows[extension].Choice.IsChecked = true;
             input.Clear();
             RefreshDefaults();
-            status.Text = $"{extension} is selected. Apply registration to update Open with.";
+            status.Text = $"{extension}을(를) 선택했습니다. [등록 적용]을 눌러야 [연결 프로그램]에 반영됩니다.";
         }
     }
 
     void AddCustomRow(string extension)
     {
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-        var remove = MakeButton("Remove");
+        var remove = MakeButton("제거");
         remove.Margin = new Thickness(8, 0, 0, 0);
-        AutomationProperties.SetName(remove, $"Remove {extension}");
+        AutomationProperties.SetName(remove, $"{extension} 제거");
         DockPanel.SetDock(remove, Dock.Right);
         row.Children.Add(remove);
         row.Children.Add(CreateExtensionRow(extension));
@@ -178,7 +178,7 @@ internal sealed class FileAssociationSettings : StackPanel
             config.CustomFileExtensions = (config.CustomFileExtensions ?? []).Where(value =>
                 !FileAssociations.TryNormalizeExtension(value, out var normalized) ||
                 !string.Equals(normalized, extension, StringComparison.OrdinalIgnoreCase)).ToArray();
-            status.Text = $"{extension} was removed from the list. Apply registration to update Open with.";
+            status.Text = $"{extension}을(를) 목록에서 제거했습니다. [등록 적용]을 눌러야 [연결 프로그램]에 반영됩니다.";
         };
     }
 
@@ -187,7 +187,7 @@ internal sealed class FileAssociationSettings : StackPanel
         var choice = MakeCheckBox(extension);
         var badge = new TextBlock
         {
-            Text = "Windows default", FontSize = 10, VerticalAlignment = VerticalAlignment.Center,
+            Text = "Windows 기본값", FontSize = 10, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed
         };
         badge.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.SecondaryTextBrush");
@@ -206,7 +206,7 @@ internal sealed class FileAssociationSettings : StackPanel
         {
             bool isDefault = FileAssociations.IsDefault(extension);
             row.Default.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
-            AutomationProperties.SetHelpText(row.Choice, isDefault ? "Su플레이어 is the Windows default." : "");
+            AutomationProperties.SetHelpText(row.Choice, isDefault ? "Su플레이어가 Windows 기본 프로그램입니다." : "");
         }
     }
 

@@ -9,7 +9,7 @@ public sealed class FlyleafSubtitleOptions : NotifyPropertyChanged
     string family = "Segoe UI", color = "#FFFFFFFF", outlineColor = "#FF000000";
     double size = 48, outline = 1, bottom = 48;
     bool bold = true, italic, withinVideo = true;
-    public string FontFamily { get => family; set { if (string.IsNullOrWhiteSpace(value) || value.Length > 256) throw new ArgumentException("Choose a font family."); Set(ref family, value.Trim()); } }
+    public string FontFamily { get => family; set { if (string.IsNullOrWhiteSpace(value) || value.Length > 256) throw new ArgumentException("글꼴을 선택하세요."); Set(ref family, value.Trim()); } }
     /// <summary>Font size at a 1920-DIP-wide playback area; scales with the view.</summary>
     public double FontSize { get => size; set => Set(ref size, FlyleafTextValues.Number(value, 8, 160)); }
     public bool Bold { get => bold; set => Set(ref bold, value); }
@@ -42,11 +42,11 @@ public sealed class FlyleafOSDOptions : NotifyPropertyChanged
 }
 internal static class FlyleafTextValues
 {
-    internal static double Number(double value, double min, double max) => double.IsFinite(value) && value >= min && value <= max ? value : throw new ArgumentOutOfRangeException(nameof(value), $"Enter a value from {min} to {max}.");
+    internal static double Number(double value, double min, double max) => double.IsFinite(value) && value >= min && value <= max ? value : throw new ArgumentOutOfRangeException(nameof(value), $"{min}에서 {max} 사이의 값을 입력하세요.");
     internal static bool IsColor(string? value) => value is { Length: 7 or 9 } && value[0] == '#' && value.Skip(1).All(Uri.IsHexDigit);
     internal static string Color(string value)
     {
-        if (!IsColor(value)) throw new ArgumentException("Use #RRGGBB or #AARRGGBB.");
+        if (!IsColor(value)) throw new ArgumentException("#RRGGBB 또는 #AARRGGBB 형식으로 입력하세요.");
         return value.ToUpperInvariant();
     }
     internal static Brush Brush(string value)

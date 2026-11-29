@@ -18,7 +18,7 @@ internal sealed class FlyleafLuminancePanel : StackPanel
     readonly Grid fields = new();
     readonly TextBlock automatic = Text("", true), resolved = Text("", true), applied = Text("", true), error = ValidationMessage();
     readonly List<Field> inputs = [];
-    internal Button ResetAction { get; } = ResetButton("Reset luminance to automatic");
+    internal Button ResetAction { get; } = ResetButton("휘도를 자동으로 초기화");
     FlyleafPanelContext? observed;
     Player? player;
     Renderer? renderer;
@@ -28,7 +28,7 @@ internal sealed class FlyleafLuminancePanel : StackPanel
     {
         fields.ColumnDefinitions.Add(new() { Width = new GridLength(36) }); fields.ColumnDefinitions.Add(new()); fields.ColumnDefinitions.Add(new());
         fields.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        var black = Text("Black · nits", true); var peak = Text("Peak · nits", true);
+        var black = Text("블랙 · nits", true); var peak = Text("피크 · nits", true);
         Grid.SetColumn(black, 1); Grid.SetColumn(peak, 2); fields.Children.Add(black); fields.Children.Add(peak);
         for (int row = 1; row <= 2; row++)
         {
@@ -62,7 +62,7 @@ internal sealed class FlyleafLuminancePanel : StackPanel
             c.TargetSDRMinNits = c.TargetSDRPeakNits = c.TargetHDRMinNits = c.TargetHDRPeakNits = -1;
             error.Text = ""; Refresh();
         };
-        ToolTip = "Auto fields show the resolved targets. Automatic black level scales with peak luminance; Applied shows the range currently used for display mapping.";
+        ToolTip = "자동 항목은 결정된 목표값을 보여 줍니다. 자동 블랙 레벨은 피크 휘도에 맞춰 조정되며, 적용값은 현재 디스플레이 매핑에 쓰이는 범위입니다.";
         Loaded += (_, _) => Attach(); Unloaded += (_, _) => Detach();
     }
 
@@ -101,7 +101,7 @@ internal sealed class FlyleafLuminancePanel : StackPanel
     {
         if (refreshing || !field.Dirty || field.Auto.IsChecked == true) return;
         if (!double.TryParse(field.Input.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) || !double.IsFinite(value) || value < (field.Minimum ? 0 : 0.1) || value > 100000)
-        { error.Text = field.Minimum ? "Enter a black level from 0 to 100,000 nits." : "Enter a peak from 0.1 to 100,000 nits."; return; }
+        { error.Text = field.Minimum ? "블랙 레벨을 0~100,000 nits 사이로 입력하세요." : "피크를 0.1~100,000 nits 사이로 입력하세요."; return; }
         Set(field, (float)value);
     }
     void Set(Field field, float value)
@@ -112,7 +112,7 @@ internal sealed class FlyleafLuminancePanel : StackPanel
         float min = field.Minimum ? value : field.HDR ? c.TargetHDRMinNits : c.TargetSDRMinNits;
         float peak = !field.Minimum ? value : field.HDR ? c.TargetHDRPeakNits : c.TargetSDRPeakNits;
         if (!FlyleafSettingsValues.ValidLuminanceRange(min, peak, auto.Peak))
-        { error.Text = "Black must be below the effective peak, including when peak is automatic."; Refresh(); return; }
+        { error.Text = "블랙은 실제 피크보다 낮아야 합니다 (피크가 자동일 때도 포함)."; Refresh(); return; }
         try
         {
             if (field.HDR) { if (field.Minimum) c.TargetHDRMinNits = value; else c.TargetHDRPeakNits = value; }
@@ -132,7 +132,7 @@ internal sealed class FlyleafLuminancePanel : StackPanel
         }
         var snapshot = player?.Video.IsOpened == true ? renderer?.GetDisplayLuminance() : null;
         fields.IsEnabled = ResetAction.IsEnabled = snapshot != null;
-        if (snapshot is not { } s) { automatic.Text = "Open video to see automatic and effective display targets."; resolved.Text = applied.Text = ""; return; }
+        if (snapshot is not { } s) { automatic.Text = "영상을 열면 자동 및 실제 디스플레이 목표값을 볼 수 있습니다."; resolved.Text = applied.Text = ""; return; }
         refreshing = true;
         try
         {
@@ -148,9 +148,9 @@ internal sealed class FlyleafLuminancePanel : StackPanel
                 { field.Updating = true; field.Input.Text = (useAuto ? field.Minimum ? effective.Minimum : effective.Peak : configured).ToString("G7", CultureInfo.CurrentCulture); field.Updating = false; }
             }
             static string Range(DisplayLuminanceRange r) => $"{r.Minimum:G5}–{r.Peak:G6}";
-            automatic.Text = $"Auto: SDR {Range(s.AutomaticSDR)} · HDR {Range(s.AutomaticHDR)} nits";
-            resolved.Text = $"Targets: SDR {Range(s.SDR)} · HDR {Range(s.HDR)} nits";
-            applied.Text = s.MappingActive ? $"Applied: {(s.HDROutput ? "HDR" : "SDR")} {Range(s.Applied)} nits" : "Flyleaf display mapping is not active for this processor/content.";
+            automatic.Text = $"자동: SDR {Range(s.AutomaticSDR)} · HDR {Range(s.AutomaticHDR)} nits";
+            resolved.Text = $"목표: SDR {Range(s.SDR)} · HDR {Range(s.HDR)} nits";
+            applied.Text = s.MappingActive ? $"적용: {(s.HDROutput ? "HDR" : "SDR")} {Range(s.Applied)} nits" : "이 프로세서/콘텐츠에서는 디스플레이 매핑이 활성화되지 않았습니다.";
         }
         finally { refreshing = false; }
     }
@@ -158,7 +158,7 @@ internal sealed class FlyleafLuminancePanel : StackPanel
     {
         internal readonly bool HDR, Minimum;
         internal readonly TextBox Input = new() { MinWidth = 55, MaxWidth = 84, HorizontalAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center };
-        internal readonly CheckBox Auto = new() { Content = "Auto", Margin = new Thickness(0, 4, 0, 0) };
+        internal readonly CheckBox Auto = new() { Content = "자동", Margin = new Thickness(0, 4, 0, 0) };
         internal bool Dirty, Updating;
         internal Field(bool hdr, bool minimum)
         {

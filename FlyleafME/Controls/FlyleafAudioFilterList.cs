@@ -22,7 +22,7 @@ internal sealed class FlyleafAudioFilterList : StackPanel
     {
         this.read = read; this.write = write; this.apply = apply;
         Children.Add(rows);
-        var add = Button("Add filter"); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 8, 0, 0);
+        var add = Button("필터 추가"); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 8, 0, 0);
         add.Click += (_, _) => { AddRow("", "", ""); dirty = true; entries[^1].Name.Focus(); };
         Children.Add(add); Children.Add(error);
         error.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.ErrorBrush");
@@ -58,19 +58,19 @@ internal sealed class FlyleafAudioFilterList : StackPanel
             box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Commit(); e.Handled = true; } };
             return box;
         }
-        var filterName = Input(name, "FFmpeg audio filter name");
-        var filterId = Input(id, "Optional unique identifier for filter commands");
-        var filterArgs = Input(args, "Filter arguments, passed verbatim");
+        var filterName = Input(name, "FFmpeg 오디오 필터 이름");
+        var filterId = Input(id, "필터 명령용 고유 식별자 (선택)");
+        var filterArgs = Input(args, "필터 인수 (그대로 전달됨)");
         var row = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         var fields = new Grid(); fields.ColumnDefinitions.Add(new()); fields.ColumnDefinitions.Add(new());
         filterName.Margin = new Thickness(0, 0, 6, 0); Grid.SetColumn(filterId, 1);
         fields.Children.Add(filterName); fields.Children.Add(filterId);
-        row.Children.Add(Text("Filter name / optional identifier")); row.Children.Add(fields);
-        row.Children.Add(Text("Arguments")); row.Children.Add(filterArgs);
+        row.Children.Add(Text("필터 이름 / 식별자 (선택)")); row.Children.Add(fields);
+        row.Children.Add(Text("인수")); row.Children.Add(filterArgs);
         var actions = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        var up = Button("↑"); up.ToolTip = "Move filter earlier";
-        var down = Button("↓"); down.ToolTip = "Move filter later";
-        var remove = Button("Remove");
+        var up = Button("↑"); up.ToolTip = "필터를 앞으로 이동";
+        var down = Button("↓"); down.ToolTip = "필터를 뒤로 이동";
+        var remove = Button("제거");
         foreach (var button in new[] { up, down, remove }) { button.Margin = new Thickness(0, 0, 6, 0); actions.Children.Add(button); }
         row.Children.Add(actions); rows.Children.Add(row); entries.Add((filterName, filterId, filterArgs));
         void Move(int offset)

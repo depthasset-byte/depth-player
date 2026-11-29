@@ -23,7 +23,9 @@ public enum FlyleafAccent
     Orange,
     Emerald,
     Slate,
-    Custom
+    Custom,
+    /// <summary>Su플레이어 기본 강조색 (아쿠아)</summary>
+    Su
 }
 
 public static class FlyleafThemeManager
@@ -142,6 +144,7 @@ public static class FlyleafThemeManager
             FlyleafAccent.Violet => Color.FromRgb(0x8F, 0x62, 0xCD),
             FlyleafAccent.Rose => Color.FromRgb(0xC7, 0x4F, 0x86),
             FlyleafAccent.Slate => Color.FromRgb(0x6D, 0x80, 0x99),
+            FlyleafAccent.Su => Color.FromRgb(0x1F, 0xB6, 0xC9),
             _ => Color.FromRgb(0x35, 0x7A, 0xD5)
         };
     }

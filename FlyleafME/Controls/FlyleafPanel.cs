@@ -69,17 +69,17 @@ public sealed class FlyleafPanel : Border
         BorderThickness = new Thickness(1);
         var layout = new DockPanel();
         var titleRow = new DockPanel();
-        var close = FlyleafPanelUI.Button("×"); close.Padding = new Thickness(8, 1, 8, 1); close.MinHeight = 28; close.ToolTip = "Close panel";
+        var close = FlyleafPanelUI.Button("×"); close.Padding = new Thickness(8, 1, 8, 1); close.MinHeight = 28; close.ToolTip = "패널 닫기";
         close.Click += (_, _) => OwnerElement?.ClosePanel(this);
         DockPanel.SetDock(close, Dock.Right);
         titleRow.Children.Add(close);
         placementButton.Margin = new Thickness(0, 0, 8, 0); placementButton.MinHeight = 28; placementButton.Padding = new Thickness(8, 4, 8, 4);
-        placementButton.ToolTip = "Panel placement";
+        placementButton.ToolTip = "패널 위치";
         DockPanel.SetDock(placementButton, Dock.Right); titleRow.Children.Add(placementButton);
         placementButton.Click += (_, _) => ShowPlacementMenu();
         fullscreenPin.SetResourceReference(StyleProperty, "FlyleafME.OverlayIconToggleStyle");
         fullscreenPin.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "FlyleafME.TextBrush");
-        AutomationProperties.SetName(fullscreenPin, "Keep panel docked in fullscreen");
+        AutomationProperties.SetName(fullscreenPin, "전체 화면에서도 패널 고정");
         fullscreenPin.Click += (_, _) => ToggleFullscreenPin();
         DockPanel.SetDock(fullscreenPin, Dock.Right); titleRow.Children.Add(fullscreenPin);
         var caption = new TextBlock { Text = Title, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -127,11 +127,11 @@ public sealed class FlyleafPanel : Border
 
     internal void RefreshPresentation()
     {
-        placementButton.Content = (Mode == FlyleafPanelMode.Overlay && Definition.FillOverlayArea ? "Player area" : Mode.ToString()) + " ▾";
+        placementButton.Content = (Mode == FlyleafPanelMode.Overlay && Definition.FillOverlayArea ? "플레이어 영역" : Mode switch { FlyleafPanelMode.Overlay => "오버레이", FlyleafPanelMode.Docked => "고정", FlyleafPanelMode.Floating => "떠 있음", _ => Mode.ToString() }) + " ▾";
         fullscreenPin.Visibility = Mode == FlyleafPanelMode.Docked ? Visibility.Visible : Visibility.Collapsed;
         fullscreenPin.IsChecked = PinnedInFullscreen;
         fullscreenPin.Content = PinnedInFullscreen ? "\uE840" : "\uE718";
-        fullscreenPin.ToolTip = PinnedInFullscreen ? "Auto-hide in fullscreen" : "Keep docked in fullscreen";
+        fullscreenPin.ToolTip = PinnedInFullscreen ? "전체 화면에서 자동 숨김" : "전체 화면에서도 고정";
     }
 
     void ToggleFullscreenPin()
@@ -158,14 +158,14 @@ public sealed class FlyleafPanel : Border
             {
                 if (OwnerElement is not { IsLoaded: true } owner) return;
                 try { owner.ShowPanel(this, mode, side); }
-                catch (InvalidOperationException ex) { MessageBox.Show(ex.Message, "Panel placement", MessageBoxButton.OK, MessageBoxImage.Information); }
+                catch (InvalidOperationException ex) { MessageBox.Show(ex.Message, "패널 위치", MessageBoxButton.OK, MessageBoxImage.Information); }
             }));
             menu.Items.Add(item);
         }
-        if (Definition.FillOverlayArea) Add("Player area", FlyleafPanelMode.Overlay, Definition.DefaultSide);
-        else { Add("Overlay left", FlyleafPanelMode.Overlay, FlyleafPanelSide.Left); Add("Overlay right", FlyleafPanelMode.Overlay, FlyleafPanelSide.Right); }
-        Add("Dock left", FlyleafPanelMode.Docked, FlyleafPanelSide.Left); Add("Dock right", FlyleafPanelMode.Docked, FlyleafPanelSide.Right);
-        Add("Floating window", FlyleafPanelMode.Floating, FlyleafPanelSide.Right);
+        if (Definition.FillOverlayArea) Add("플레이어 영역", FlyleafPanelMode.Overlay, Definition.DefaultSide);
+        else { Add("왼쪽 오버레이", FlyleafPanelMode.Overlay, FlyleafPanelSide.Left); Add("오른쪽 오버레이", FlyleafPanelMode.Overlay, FlyleafPanelSide.Right); }
+        Add("왼쪽에 고정", FlyleafPanelMode.Docked, FlyleafPanelSide.Left); Add("오른쪽에 고정", FlyleafPanelMode.Docked, FlyleafPanelSide.Right);
+        Add("떠 있는 창", FlyleafPanelMode.Floating, FlyleafPanelSide.Right);
         placementMenu = menu; menu.IsOpen = true;
     }
 }

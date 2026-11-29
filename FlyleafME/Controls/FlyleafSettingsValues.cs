@@ -13,9 +13,9 @@ internal static class FlyleafSettingsValues
         {
             string key = entry.Key.Trim(), value = entry.Value;
             if (key.Length == 0 && value.Length == 0) continue;
-            if (key.Length == 0) { error = "Each option needs a name."; return false; }
-            if (key.Contains('\0') || value.Contains('\0')) { error = "Option names and values cannot contain a null character."; return false; }
-            if (!result.TryAdd(key, value)) { error = $"Duplicate option: {key}"; return false; }
+            if (key.Length == 0) { error = "모든 옵션에 이름이 있어야 합니다."; return false; }
+            if (key.Contains('\0') || value.Contains('\0')) { error = "옵션 이름과 값에는 null 문자를 넣을 수 없습니다."; return false; }
+            if (!result.TryAdd(key, value)) { error = $"중복된 옵션: {key}"; return false; }
         }
         return true;
     }
@@ -39,9 +39,9 @@ internal static class FlyleafSettingsValues
             string name = entry.Name.Trim(), id = entry.Id.Trim();
             if (name.Length == 0 && id.Length == 0 && entry.Args.Length == 0) continue;
             if (name.Length == 0 || name.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
-            { error = "Use a filter name containing letters, digits or underscores."; return false; }
-            if (id.Contains('\0') || entry.Args.Contains('\0')) { error = "Filter values cannot contain a null character."; return false; }
-            if (id.Length > 0 && !ids.Add(id)) { error = $"Duplicate filter identifier: {id}"; return false; }
+            { error = "필터 이름에는 문자, 숫자, 밑줄만 사용하세요."; return false; }
+            if (id.Contains('\0') || entry.Args.Contains('\0')) { error = "필터 값에는 null 문자를 넣을 수 없습니다."; return false; }
+            if (id.Length > 0 && !ids.Add(id)) { error = $"중복된 필터 식별자: {id}"; return false; }
             result.Add((name, id, entry.Args));
         }
         return true;

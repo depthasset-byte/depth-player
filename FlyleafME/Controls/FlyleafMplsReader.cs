@@ -10,8 +10,8 @@ internal static class FlyleafMplsReader
     internal sealed record Playlist(int Number, TimeSpan? Duration = null, int? Chapters = null, int? Angles = null)
     {
         public string Label => Number.ToString("D5", CultureInfo.InvariantCulture) + (Duration is { } time
-            ? $" · {(long)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}" + (Chapters is int count ? $" · {count} chapter marks" : "") + (Angles > 1 ? $" · {Angles} angles" : "")
-            : " · Metadata unavailable");
+            ? $" · {(long)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}" + (Chapters is int count ? $" · 챕터 {count}개" : "") + (Angles > 1 ? $" · 앵글 {Angles}개" : "")
+            : " · 메타데이터 없음");
     }
 
     internal static Playlist[] Scan(string root, CancellationToken cancellation)

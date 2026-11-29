@@ -61,7 +61,7 @@ public partial class FlyleafQuickQueueSearch : UserControl
         else Results.SelectedIndex = matches.Length == 0 ? -1 : 0;
         resetSelection = false;
         if (Results.SelectedItem != null) Results.ScrollIntoView(Results.SelectedItem);
-        ResultCount.Text = query.Length == 0 ? $"{matches.Length} items" : $"{matches.Length} matching items";
+        ResultCount.Text = query.Length == 0 ? $"{matches.Length}개 항목" : $"일치하는 항목 {matches.Length}개";
         NoResults.Visibility = matches.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
