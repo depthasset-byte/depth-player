@@ -59,6 +59,7 @@ public partial class FlyleafQueuePanel : UserControl
         if (queue != null) queue.PropertyChanged += QueueChanged;
         albums = observedContext?.MediaElement?.Albums;
         AlbumTabs.ItemsSource = albums?.Albums;
+        UpdateAlbumButtons();
         DataContext = queue; RefreshRows();
     }
     void QueueChanged(object? sender, PropertyChangedEventArgs e)
@@ -313,20 +314,46 @@ public partial class FlyleafQueuePanel : UserControl
     #region Su플레이어 앨범 (팟플레이어식 재생목록 탭)
     void AddAlbum_Click(object sender, RoutedEventArgs e) => AddAlbum();
 
+    // + : 폴더를 고르면 그 폴더 이름으로 앨범을 만들고 폴더 안의 파일을 담습니다.
     void AddAlbum()
     {
         if (albums == null || Context?.MediaElement is not { } view) return;
-        var name = view.PromptForText("앨범 추가", "새 앨범 이름", "추가", $"앨범 {albums.Albums.Count}");
-        if (name == null) return;
-        albums.Add(name);
+        string folder;
+        using (FlyleafPopupActivity.Hold(Context.Player))
+        {
+            var picker = new Microsoft.Win32.OpenFolderDialog { Title = "앨범으로 추가할 폴더 선택" };
+            if (picker.ShowDialog(Window.GetWindow(this)) != true) return;
+            folder = picker.FolderName;
+        }
+        var name = System.IO.Path.GetFileName(folder.TrimEnd('\\', '/'));
+        albums.Add(string.IsNullOrWhiteSpace(name) ? folder : name);
+        UpdateAlbumButtons();
+        SearchBox.Clear();
+        if (view.HasPlaylistActionHandler)
+            // 앱의 폴더 가져오기(하위 폴더 포함 여부·정렬 선택)를 그대로 사용
+            view.RequestPlaylistAction(new FlyleafPlaylistActionEventArgs(FlyleafPlaylistAction.AddInputs, [folder]) { FileDropTarget = this });
+        else
+            foreach (var file in System.IO.Directory.EnumerateFiles(folder).Order(StringComparer.CurrentCultureIgnoreCase)) try { queue?.Add(file); } catch (ArgumentException) { }
         view.ShowOSD($"앨범 '{albums.Selected.Name}' 추가함");
     }
+
+    void DeleteAlbum_Click(object sender, RoutedEventArgs e)
+    {
+        if (albums?.Selected is not { IsLive: false } album) return;
+        if (MessageBox.Show(Window.GetWindow(this), $"'{album.Name}' 앨범을 삭제할까요?\n앨범에 담긴 목록만 지워지고 파일은 그대로 남습니다.",
+                "앨범 삭제", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        albums.Delete(album);
+        UpdateAlbumButtons();
+    }
+
+    void UpdateAlbumButtons() => DeleteAlbumButton.IsEnabled = albums?.Selected is { IsLive: false };
 
     void AlbumTab_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not ToggleButton { Tag: FlyleafAlbum album } tab || albums == null) return;
         albums.Select(album);
         tab.IsChecked = album.IsSelected;
+        UpdateAlbumButtons();
         SearchBox.Clear();
     }
 
@@ -335,7 +362,7 @@ public partial class FlyleafQueuePanel : UserControl
         if (sender is not FrameworkElement { Tag: FlyleafAlbum album } tab || albums == null || Context?.MediaElement is not { } view) return;
         e.Handled = true;
         var menu = CreateToolbarMenu(tab);
-        FlyleafMenuItems.Add(menu, "이 앨범 열기", album.IsSelected ? null : () => albums.Select(album));
+        FlyleafMenuItems.Add(menu, "이 앨범 열기", album.IsSelected ? null : () => { albums.Select(album); UpdateAlbumButtons(); });
         if (!album.IsLive)
         {
             FlyleafMenuItems.Add(menu, "이름 바꾸기…", () =>
@@ -347,11 +374,11 @@ public partial class FlyleafQueuePanel : UserControl
             {
                 if (MessageBox.Show(Window.GetWindow(this), $"'{album.Name}' 앨범을 삭제할까요?\n앨범에 담긴 목록도 함께 지워집니다 (파일은 지워지지 않음).",
                         "앨범 삭제", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-                    albums.Delete(album);
+                { albums.Delete(album); UpdateAlbumButtons(); }
             });
         }
         FlyleafMenuItems.Separator(menu);
-        FlyleafMenuItems.Add(menu, "새 앨범…", AddAlbum);
+        FlyleafMenuItems.Add(menu, "폴더로 새 앨범…", AddAlbum);
         OpenToolbarMenu(menu);
     }
     #endregion

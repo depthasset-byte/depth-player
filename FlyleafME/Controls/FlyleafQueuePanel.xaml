@@ -84,7 +84,10 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <!-- Su플레이어: 앨범 탭 (팟플레이어식 재생목록 탭) -->
         <DockPanel Grid.Row="0" Margin="0,0,0,4">
-            <Button x:Name="AddAlbumButton" DockPanel.Dock="Right" Content="&#xE710;" ToolTip="앨범 추가" Click="AddAlbum_Click" VerticalAlignment="Top">
+            <Button x:Name="AddAlbumButton" DockPanel.Dock="Right" Content="&#xE710;" ToolTip="폴더로 앨범 추가" Click="AddAlbum_Click" VerticalAlignment="Top">
+                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QueueIcon}"><Setter Property="Height" Value="26"/><Setter Property="MinHeight" Value="26"/><Setter Property="Margin" Value="2,0,0,4"/><Setter Property="FontSize" Value="11"/></Style></Button.Style>
+            </Button>
+            <Button x:Name="DeleteAlbumButton" DockPanel.Dock="Right" Content="&#xE74D;" ToolTip="선택한 앨범 삭제" Click="DeleteAlbum_Click" VerticalAlignment="Top" IsEnabled="False">
                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QueueIcon}"><Setter Property="Height" Value="26"/><Setter Property="MinHeight" Value="26"/><Setter Property="Margin" Value="2,0,0,4"/><Setter Property="FontSize" Value="11"/></Style></Button.Style>
             </Button>
             <ItemsControl x:Name="AlbumTabs" Focusable="False">
@@ -96,7 +99,8 @@
             </ItemsControl>
         </DockPanel>
         <WrapPanel x:Name="ToolbarHost" Grid.Row="1" Margin="0,0,0,4" SizeChanged="Toolbar_SizeChanged">
-            <StackPanel x:Name="QueueTools" Orientation="Horizontal" Margin="0,0,0,4">
+            <!-- Su: 재생목록·추가·선택 삭제 버튼은 숨김 (오른쪽 클릭 메뉴와 Delete 키로 대신) -->
+            <StackPanel x:Name="QueueTools" Orientation="Horizontal" Margin="0,0,0,4" Visibility="Collapsed">
                 <Button x:Name="QueueButton" AutomationProperties.Name="재생목록 동작" Click="Queue_Click" Style="{StaticResource QueueMenuButton}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="재생목록"/>

@@ -417,7 +417,8 @@ public partial class MainWindow
 
     void PlayFirstAddedQueueItem(bool wasEmpty)
     {
-        if (!wasEmpty || playlistDisposed || !Player.Config.Playback.AutoPlay) return;
+        // Su: 이미 영상이 재생 중이면(앨범에 폴더를 담을 때 등) 끊지 않음
+        if (!wasEmpty || playlistDisposed || !Player.Config.Playback.AutoPlay || Player.IsPlaying) return;
 
         var queue = MediaElement.Queue;
         if (queue.Sources.FirstOrDefault() is { } first && queue.CurrentItemNumber == 0)
