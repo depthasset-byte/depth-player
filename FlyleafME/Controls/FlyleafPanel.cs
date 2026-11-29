@@ -95,7 +95,14 @@ public sealed class FlyleafPanel : Border
                 e.Handled = true;
             }
         };
-        var header = new Border { Child = titleRow, Padding = new Thickness(12, 9, 10, 9), BorderThickness = new Thickness(0, 0, 0, 1) };
+        // Su: 재생목록은 제목 옆에 투명도 막대 2개
+        if (editor is FlyleafQueuePanel queuePanel)
+        {
+            var tools = queuePanel.HeaderTools;
+            DockPanel.SetDock(tools, Dock.Right);
+            titleRow.Children.Insert(titleRow.Children.Count - 1, tools);
+        }
+        header = new Border { Child = titleRow, Padding = new Thickness(12, 9, 10, 9), BorderThickness = new Thickness(0, 0, 0, 1) };
         header.SetResourceReference(BorderBrushProperty, "FlyleafME.BorderBrush");
         DockPanel.SetDock(header, Dock.Top);
         layout.Children.Add(header);
@@ -133,10 +140,33 @@ public sealed class FlyleafPanel : Border
 
     bool IsSuOverlay => Mode == FlyleafPanelMode.Overlay && !Definition.FillOverlayArea;
 
+    Border? header;
+
+    // Su: 버튼·검색창·탭·닫기 버튼 등의 배경색을 이 패널 안에서만 반투명하게 (글자는 그대로 선명)
+    static readonly string[] controlBrushKeys =
+        ["FlyleafME.RaisedSurfaceBrush", "FlyleafME.SurfaceBrush", "FlyleafME.HoverBrush", "FlyleafME.BorderBrush", "FlyleafME.SelectionBrush"];
+
+    void ApplySuControlOpacity()
+    {
+        foreach (var key in controlBrushKeys) Resources.Remove(key);
+        if (!IsSuOverlay || OwnerElement is not { } owner) return;
+        double opacity = FlyleafPanelOverlay.ControlsOpacity;
+        foreach (var key in controlBrushKeys)
+        {
+            if (owner.TryFindResource(key) is not System.Windows.Media.SolidColorBrush theme) continue;
+            var brush = new System.Windows.Media.SolidColorBrush(theme.Color) { Opacity = theme.Opacity * opacity };
+            brush.Freeze();
+            Resources[key] = brush;
+        }
+    }
+
     internal void ApplySuBackground()
     {
+        if (header != null) header.BorderThickness = IsSuOverlay ? new Thickness(0) : new Thickness(0, 0, 0, 1); // Su: 제목 아래 가로선 없음
+        ApplySuControlOpacity();
         if (!IsSuOverlay) { SetResourceReference(BackgroundProperty, "FlyleafME.SurfaceBrush"); return; }
-        var color = (TryFindResource("FlyleafME.SurfaceBrush") as System.Windows.Media.SolidColorBrush)?.Color ?? System.Windows.Media.Colors.Black;
+        // 이 패널 안의 SurfaceBrush는 위에서 반투명으로 바꿨으므로 원래 테마 색은 바깥(재생 화면)에서 가져옴
+        var color = ((OwnerElement as FrameworkElement ?? this).TryFindResource("FlyleafME.SurfaceBrush") as System.Windows.Media.SolidColorBrush)?.Color ?? System.Windows.Media.Colors.Black;
         var brush = new System.Windows.Media.SolidColorBrush(color) { Opacity = FlyleafPanelOverlay.BackgroundOpacity };
         brush.Freeze();
         Background = brush;

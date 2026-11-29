@@ -31,7 +31,7 @@ public partial class FlyleafQueuePanel : UserControl
     {
         InitializeComponent(); Items.ItemsSource = rows;
         SearchBox.TextChanged += Search_TextChanged;
-        Loaded += (_, _) => { Attach(); InitializeOpacitySlider(); };
+        Loaded += (_, _) => { Attach(); InitializeOpacitySliders(); };
         Unloaded += (_, _) => { Detach(); FlyleafPanelOverlay.Save(); };
     }
     void Attach()
@@ -261,24 +261,52 @@ public partial class FlyleafQueuePanel : UserControl
     }
     #endregion
 
-    #region Su플레이어 배경 투명도 막대
+    #region Su플레이어 투명도 막대 2개 (제목 옆: 배경 / 버튼)
+    FrameworkElement? headerTools;
+    Slider? backgroundSlider, controlsSlider;
     bool opacityLoading;
-    void InitializeOpacitySlider()
+
+    /// <summary>패널 제목 옆에 들어가는 작은 투명도 막대 두 개</summary>
+    internal FrameworkElement HeaderTools => headerTools ??= CreateHeaderTools();
+
+    FrameworkElement CreateHeaderTools()
     {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) };
+        backgroundSlider = AddOpacitySlider(panel, "배경", "재생목록 배경 투명도", value => FlyleafPanelOverlay.BackgroundOpacity = value);
+        controlsSlider = AddOpacitySlider(panel, "버튼", "버튼·검색창 투명도", value => FlyleafPanelOverlay.ControlsOpacity = value);
+        InitializeOpacitySliders();
+        return panel;
+    }
+
+    Slider AddOpacitySlider(Panel host, string label, string description, Action<double> apply)
+    {
+        var text = new TextBlock { Text = label, FontSize = 10, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(host.Children.Count == 0 ? 0 : 8, 0, 4, 0) };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.SecondaryTextBrush");
+        var slider = new Slider
+        {
+            Width = 52, Height = 20, Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10,
+            IsSnapToTickEnabled = true, TickFrequency = 5, VerticalAlignment = VerticalAlignment.Center
+        };
+        slider.SetResourceReference(StyleProperty, "FlyleafME.PlaybackVolumeStyle");
+        System.Windows.Automation.AutomationProperties.SetName(slider, description);
+        slider.ValueChanged += (_, e) =>
+        {
+            slider.ToolTip = $"{description}: {e.NewValue:0}% (왼쪽 = 투명)";
+            if (!opacityLoading) apply(e.NewValue / 100);
+        };
+        slider.PreviewMouseLeftButtonUp += (_, _) => FlyleafPanelOverlay.Save();
+        host.Children.Add(text); host.Children.Add(slider);
+        return slider;
+    }
+
+    void InitializeOpacitySliders()
+    {
+        if (backgroundSlider == null || controlsSlider == null) return;
         opacityLoading = true;
-        OpacitySlider.Value = Math.Round(FlyleafPanelOverlay.BackgroundOpacity * 100);
+        backgroundSlider.Value = Math.Round(FlyleafPanelOverlay.BackgroundOpacity * 100);
+        controlsSlider.Value = Math.Round(FlyleafPanelOverlay.ControlsOpacity * 100);
         opacityLoading = false;
-        OpacityText.Text = $"{OpacitySlider.Value:0}%";
     }
-
-    void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (OpacityText == null) return;
-        OpacityText.Text = $"{e.NewValue:0}%";
-        if (!opacityLoading) FlyleafPanelOverlay.BackgroundOpacity = e.NewValue / 100;
-    }
-
-    void OpacitySlider_Committed(object sender, RoutedEventArgs e) => FlyleafPanelOverlay.Save();
     #endregion
 
     #region Su플레이어 앨범 (팟플레이어식 재생목록 탭)

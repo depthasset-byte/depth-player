@@ -3,41 +3,54 @@ using System.Text.Json;
 
 namespace Flyleaf.Controls.WPF;
 
-/// <summary>Su플레이어: 영상 위에 뜨는 패널(재생목록) 배경의 불투명도. 앨범 파일과 같은 폴더의 SuPlayer.Panel.json에 저장됩니다.</summary>
+/// <summary>
+/// Su플레이어: 영상 위에 뜨는 패널(재생목록)의 불투명도.
+/// 배경과 버튼·입력창을 따로 조절하며, 앨범 파일과 같은 폴더의 SuPlayer.Panel.json에 저장됩니다.
+/// </summary>
 public static class FlyleafPanelOverlay
 {
-    sealed class Stored { public double BackgroundOpacity { get; set; } = DefaultOpacity; }
+    sealed class Stored
+    {
+        public double BackgroundOpacity { get; set; } = DefaultOpacity;
+        public double ControlsOpacity { get; set; } = DefaultControlsOpacity;
+    }
 
-    public const double DefaultOpacity = 0.6;
-    const double Minimum = 0, Maximum = 1;
-    static double? opacity;
+    public const double DefaultOpacity = 0.6, DefaultControlsOpacity = 0.7;
+    static Stored? stored;
 
     public static event EventHandler? Changed;
 
     static string StorePath => Path.Combine(Path.GetDirectoryName(FlyleafAlbums.StorePath)!, "SuPlayer.Panel.json");
 
-    /// <summary>0 = 완전 투명, 1 = 불투명</summary>
+    static Stored Current => stored ??= Load();
+
+    /// <summary>패널 배경. 0 = 완전 투명, 1 = 불투명</summary>
     public static double BackgroundOpacity
     {
-        get => opacity ??= Load();
-        set
-        {
-            value = Math.Clamp(value, Minimum, Maximum);
-            if (opacity is { } current && Math.Abs(current - value) < 0.001) return;
-            opacity = value;
-            Changed?.Invoke(null, EventArgs.Empty);
-        }
+        get => Current.BackgroundOpacity;
+        set { value = Math.Clamp(value, 0, 1); if (Math.Abs(Current.BackgroundOpacity - value) < 0.001) return; Current.BackgroundOpacity = value; Changed?.Invoke(null, EventArgs.Empty); }
     }
 
-    static double Load()
+    /// <summary>버튼·검색창·탭 같은 조작 막대의 배경. 0 = 완전 투명, 1 = 불투명</summary>
+    public static double ControlsOpacity
+    {
+        get => Current.ControlsOpacity;
+        set { value = Math.Clamp(value, 0, 1); if (Math.Abs(Current.ControlsOpacity - value) < 0.001) return; Current.ControlsOpacity = value; Changed?.Invoke(null, EventArgs.Empty); }
+    }
+
+    static Stored Load()
     {
         try
         {
-            if (File.Exists(StorePath) && JsonSerializer.Deserialize<Stored>(File.ReadAllText(StorePath)) is { } stored)
-                return Math.Clamp(stored.BackgroundOpacity, Minimum, Maximum);
+            if (File.Exists(StorePath) && JsonSerializer.Deserialize<Stored>(File.ReadAllText(StorePath)) is { } value)
+            {
+                value.BackgroundOpacity = Math.Clamp(value.BackgroundOpacity, 0, 1);
+                value.ControlsOpacity = Math.Clamp(value.ControlsOpacity, 0, 1);
+                return value;
+            }
         }
         catch { }
-        return DefaultOpacity;
+        return new Stored();
     }
 
     public static void Save()
@@ -45,7 +58,7 @@ public static class FlyleafPanelOverlay
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(StorePath)!);
-            File.WriteAllText(StorePath, JsonSerializer.Serialize(new Stored { BackgroundOpacity = BackgroundOpacity }));
+            File.WriteAllText(StorePath, JsonSerializer.Serialize(Current));
         }
         catch { }
     }

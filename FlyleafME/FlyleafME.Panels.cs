@@ -145,7 +145,7 @@ public partial class FlyleafME
         double top = IsFullScreen ? 0 : (overlayHeader.Content != null ? Math.Max(overlayHeader.ActualHeight, 24) : 0);
         double bottom = IsFullScreen ? 0 : 64;
         panel.Margin = new Thickness(0, top, 0, bottom);
-        panel.BorderThickness = panel.Side == FlyleafPanelSide.Left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+        panel.BorderThickness = new Thickness(0); // Su: 테두리선 없음
     }
 
     internal void UpdateSuOverlayPanelMargin()
