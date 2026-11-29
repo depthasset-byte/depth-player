@@ -32,7 +32,7 @@
     <Grid x:Name="WindowLayout">
     <me:FlyleafME x:Name="MediaElement" Margin="2" Player="{Binding Player}"
                   IsAttached="True" KeepRatioOnResize="False"
-                  AttachedDragMove="BothOwner" AttachedResize="None"
+                  AttachedDragMove="None" AttachedResize="None"
                   KeyBindings="Both" ToggleFullScreenOnDoubleClick="Both">
         <me:FlyleafME.HeaderContent>
                         <Border x:Name="HeaderBar" Height="24"

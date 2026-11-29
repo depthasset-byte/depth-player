@@ -70,5 +70,7 @@ public partial class MainWindow
         => edgeTop || HeaderBar.IsMouseOver || (headerVisible && HeldByMenu);
 
     bool SuPlaybackBarVisibleInFullscreen()
-        => edgeBottom || PlaybackBar.IsMouseOver || (playbackBarVisible && HeldByMenu);
+        => edgeBottom || PlaybackBar.IsMouseOver || (playbackBarVisible && HeldByMenu) || suGestures?.IsSeekDragging == true;
+
+    SuMouseGestures? suGestures;
 }

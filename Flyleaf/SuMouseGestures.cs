@@ -43,7 +43,7 @@ internal sealed class SuMouseGestures
         };
     }
 
-    internal static void Attach(FlyleafME view)
+    internal static SuMouseGestures Attach(FlyleafME view)
     {
         var gestures = new SuMouseGestures(view);
         foreach (var window in new Window?[] { view.Host?.Surface, view.Host?.Overlay })
@@ -51,10 +51,88 @@ internal sealed class SuMouseGestures
             if (window == null) continue;
             window.PreviewMouseLeftButtonDown += gestures.LeftDown;
             window.PreviewMouseLeftButtonUp += gestures.LeftUp;
+            window.PreviewMouseMove += gestures.Move;
+            window.LostMouseCapture += gestures.LostCapture;
             window.PreviewMouseRightButtonUp += gestures.RightUp;
             window.MouseWheel += gestures.Wheel; // 자식 컨트롤(볼륨 등)이 처리한 휠은 오지 않음
         }
+        return gestures;
     }
+
+    #region 화면 끌어서 앞/뒤로 이동 (오른쪽 = 앞으로, 왼쪽 = 뒤로)
+    const double DragStart = 14;              // 이만큼 가로로 끌면 이동 모드 시작
+    static readonly TimeSpan FullWidthSpan = TimeSpan.FromMinutes(3); // 화면 너비 전체를 끌면 3분 이동
+    Window? dragWindow;
+    long dragOrigin, dragTarget;
+    DateTime lastDragSeek;
+
+    /// <summary>끌어서 이동하는 중인지 (이동 중에는 재생바를 보여 줌)</summary>
+    internal bool IsSeekDragging => dragWindow != null;
+    internal event Action? SeekDragChanged;
+
+    void Move(object sender, MouseEventArgs e)
+    {
+        var window = (Window)sender;
+        if (dragWindow == null)
+        {
+            if (!leftCandidate || e.LeftButton != MouseButtonState.Pressed || Player is not { CanPlay: true, Duration: > 0 } player) return;
+            var pos = e.GetPosition(window);
+            double dx = pos.X - downPos.X, dy = pos.Y - downPos.Y;
+            if (Math.Abs(dx) < DragStart || Math.Abs(dx) < Math.Abs(dy) * 1.5) return;
+            dragWindow = window;
+            dragOrigin = dragTarget = player.CurTime;
+            leftPending = false; singleClick.Stop();
+            window.CaptureMouse();
+            SeekDragChanged?.Invoke();
+        }
+        if (!ReferenceEquals(window, dragWindow) || Player is not { } target) return;
+        UpdateDrag(target, e.GetPosition(window).X - downPos.X, window.ActualWidth, final: false);
+        e.Handled = true;
+    }
+
+    void UpdateDrag(Player player, double dx, double width, bool final)
+    {
+        long duration = player.Duration;
+        long span = Math.Min(duration, FullWidthSpan.Ticks);
+        long offset = (long)(dx / Math.Max(1, width) * span);
+        dragTarget = Math.Clamp(dragOrigin + offset, 0, Math.Max(0, duration - TimeSpan.FromMilliseconds(500).Ticks));
+
+        long delta = dragTarget - dragOrigin;
+        string sign = delta >= 0 ? "+" : "−";
+        view.ShowOSD($"{(delta >= 0 ? "▶▶" : "◀◀")} {sign}{Format(Math.Abs(delta))}   {Format(dragTarget)} / {Format(duration)}");
+        player.Activity.RefreshFullActive();
+
+        // 끄는 동안은 0.15초마다 빠르게(키프레임) 이동, 놓을 때 정확한 위치로
+        if (final) player.SeekAccurate((int)(dragTarget / 10_000));
+        else if (DateTime.UtcNow - lastDragSeek > TimeSpan.FromMilliseconds(150))
+        {
+            lastDragSeek = DateTime.UtcNow;
+            player.Seek((int)(dragTarget / 10_000), forward: delta >= 0);
+        }
+    }
+
+    static string Format(long ticks)
+    {
+        var t = TimeSpan.FromTicks(ticks);
+        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+    }
+
+    bool EndDrag(MouseButtonEventArgs? e)
+    {
+        if (dragWindow is not { } window) return false;
+        if (e != null && Player is { } player) UpdateDrag(player, e.GetPosition(window).X - downPos.X, window.ActualWidth, final: true);
+        dragWindow = null;
+        leftCandidate = false;
+        if (window.IsMouseCaptured) window.ReleaseMouseCapture();
+        SeekDragChanged?.Invoke();
+        return true;
+    }
+
+    void LostCapture(object sender, MouseEventArgs e)
+    {
+        if (ReferenceEquals(sender, dragWindow)) EndDrag(null);
+    }
+    #endregion
 
     static bool NoModifiers => Keyboard.Modifiers == ModifierKeys.None;
 
@@ -92,6 +170,7 @@ internal sealed class SuMouseGestures
 
     void LeftUp(object sender, MouseButtonEventArgs e)
     {
+        if (EndDrag(e)) { e.Handled = true; return; } // 끌어서 이동을 마침 (재생/일시정지 안 함)
         if (!leftCandidate) return;
         leftCandidate = false;
         var window = (Window)sender;
