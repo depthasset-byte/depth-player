@@ -10,9 +10,36 @@ public partial class MainWindow
 {
     void InitializeSuAudioOutput()
     {
+        if (Engine.Audio == null || Engine.Audio.Failed) { AudioOutputText.Text = ""; return; }
         if (Engine.Audio is INotifyPropertyChanged engineAudio)
-            engineAudio.PropertyChanged += (_, _) => Dispatcher.BeginInvoke(UpdateSuAudioOutput);
+            engineAudio.PropertyChanged += (_, _) => Dispatcher.BeginInvoke(ApplySuPreferredOutput);
+        // 헤드셋을 꽂거나 빼면(장치 목록이 바뀌면) 다시 고름
+        Engine.Audio.Devices.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(ApplySuPreferredOutput);
         Player.Audio.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Player.Audio.Device)) Dispatcher.BeginInvoke(UpdateSuAudioOutput); };
+        ApplySuPreferredOutput();
+    }
+
+    // 기본 출력: 헤드셋(헤드폰)이 연결돼 있으면 헤드셋, 없을 때만 스피커(Windows 기본 장치)
+    void ApplySuPreferredOutput()
+    {
+        try
+        {
+            if (Engine.Audio == null || Engine.Audio.Failed) return;
+            var devices = Engine.Audio.Devices.ToArray();
+            // 블루투스 헤드셋은 '헤드폰'(스테레오, 음질 좋음)과 'Hands-Free'(통화용 모노)로 두 번 잡히므로 헤드폰을 먼저
+            var headset = devices.Where(d => d.Id != "0")
+                .Select(d => (device: d, rank: AudioEndpointForm.HeadsetRank(d.Id, d.Name)))
+                .Where(x => x.rank > 0).OrderBy(x => x.rank).Select(x => x.device).FirstOrDefault();
+            var target = headset ?? Engine.Audio.DefaultDevice;
+            if (Player.Audio.Device?.Id != target.Id)
+            {
+                var player = Player;
+                // 장치 전환은 UI 스레드에서 하면 멈출 수 있어 백그라운드에서 (FlyleafLib 권장 방식)
+                Task.Run(() => { try { player.Audio.Device = target; } catch { } });
+                if (headset != null) MediaElement.ShowOSD($"헤드셋으로 출력: {headset.Name}");
+            }
+        }
+        catch { }
         UpdateSuAudioOutput();
     }
 
@@ -67,6 +94,45 @@ public partial class MainWindow
         // PKEY_AudioEndpoint_FormFactor
         static readonly Guid FormFactorKey = new("1da5d803-d492-4edd-8c23-e0c0ffee7f0e");
         const int Headphones = 3, Headset = 5, Handset = 6;
+
+        /// <summary>헤드셋 우선순위: 1 = 스테레오 헤드폰, 2 = 헤드셋, 3 = 통화용(Hands-Free), 0 = 헤드셋 아님</summary>
+        internal static int HeadsetRank(string? id, string? name)
+        {
+            bool handsFree = System.Text.RegularExpressions.Regex.IsMatch(name ?? "", "Hands-Free|핸즈프리|머리에 거는 수화기", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return FormFactor(id) switch
+            {
+                Headphones => handsFree ? 3 : 1,
+                Headset or Handset => handsFree ? 3 : 2,
+                null when IsHeadset(id, name) => handsFree ? 3 : 2,
+                _ => 0
+            };
+        }
+
+        static uint? FormFactor(string? id)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(id) || id == "0") return null;
+                var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+                try
+                {
+                    if (enumerator.GetDevice(id, out var device) != 0 || device == null) return null;
+                    try
+                    {
+                        if (device.OpenPropertyStore(0, out var store) != 0 || store == null) return null;
+                        try
+                        {
+                            var key = new PropertyKey { fmtid = FormFactorKey, pid = 0 };
+                            return store.GetValue(ref key, out var value) == 0 && value.vt == 19 ? value.uintVal : null;
+                        }
+                        finally { Marshal.ReleaseComObject(store); }
+                    }
+                    finally { Marshal.ReleaseComObject(device); }
+                }
+                finally { Marshal.ReleaseComObject(enumerator); }
+            }
+            catch { return null; }
+        }
 
         internal static bool IsHeadset(string? id, string? name)
         {
