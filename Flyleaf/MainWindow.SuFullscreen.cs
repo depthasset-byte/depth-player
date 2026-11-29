@@ -70,7 +70,10 @@ public partial class MainWindow
         => edgeTop || HeaderBar.IsMouseOver || (headerVisible && HeldByMenu);
 
     bool SuPlaybackBarVisibleInFullscreen()
-        => edgeBottom || PlaybackBar.IsMouseOver || (playbackBarVisible && HeldByMenu) || suGestures?.IsSeekDragging == true;
+        => edgeBottom || PlaybackBar.IsMouseOver || (playbackBarVisible && HeldByMenu);
+
+    // 화면을 끌어 이동하는 동안은 위아래 바를 숨기고 진행 막대만 보여 줌
+    bool SuSeekDragging => suGestures?.IsSeekDragging == true;
 
     SuMouseGestures? suGestures;
 }

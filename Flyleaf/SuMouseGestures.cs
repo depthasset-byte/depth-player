@@ -61,7 +61,7 @@ internal sealed class SuMouseGestures
 
     #region 화면 끌어서 앞/뒤로 이동 (오른쪽 = 앞으로, 왼쪽 = 뒤로)
     const double DragStart = 14;              // 이만큼 가로로 끌면 이동 모드 시작
-    static readonly TimeSpan FullWidthSpan = TimeSpan.FromMinutes(3); // 화면 너비 전체를 끌면 3분 이동
+    // 화면 너비 전체를 끌면 영상 전체 길이만큼 이동 (한 번에 처음~끝까지)
     Window? dragWindow;
     long dragOrigin, dragTarget;
     DateTime lastDragSeek;
@@ -69,6 +69,8 @@ internal sealed class SuMouseGestures
     /// <summary>끌어서 이동하는 중인지 (이동 중에는 재생바를 보여 줌)</summary>
     internal bool IsSeekDragging => dragWindow != null;
     internal event Action? SeekDragChanged;
+    /// <summary>끄는 중 위치가 바뀔 때 (목표 시간, 전체 길이, 이동량) — 진행 막대 표시용</summary>
+    internal event Action<long, long, long>? SeekDragUpdated;
 
     void Move(object sender, MouseEventArgs e)
     {
@@ -93,14 +95,11 @@ internal sealed class SuMouseGestures
     void UpdateDrag(Player player, double dx, double width, bool final)
     {
         long duration = player.Duration;
-        long span = Math.Min(duration, FullWidthSpan.Ticks);
-        long offset = (long)(dx / Math.Max(1, width) * span);
+        long offset = (long)(dx / Math.Max(1, width) * duration);
         dragTarget = Math.Clamp(dragOrigin + offset, 0, Math.Max(0, duration - TimeSpan.FromMilliseconds(500).Ticks));
 
         long delta = dragTarget - dragOrigin;
-        string sign = delta >= 0 ? "+" : "−";
-        view.ShowOSD($"{(delta >= 0 ? "▶▶" : "◀◀")} {sign}{Format(Math.Abs(delta))}   {Format(dragTarget)} / {Format(duration)}");
-        player.Activity.RefreshFullActive();
+        SeekDragUpdated?.Invoke(dragTarget, duration, delta);
 
         // 끄는 동안은 0.15초마다 빠르게(키프레임) 이동, 놓을 때 정확한 위치로
         if (final) player.SeekAccurate((int)(dragTarget / 10_000));
@@ -111,7 +110,7 @@ internal sealed class SuMouseGestures
         }
     }
 
-    static string Format(long ticks)
+    internal static string Format(long ticks)
     {
         var t = TimeSpan.FromTicks(ticks);
         return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");

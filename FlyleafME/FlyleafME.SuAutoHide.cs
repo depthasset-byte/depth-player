@@ -46,6 +46,8 @@ public partial class FlyleafME
         if (disposed || suAutoHidePanel is not { IsOpen: true } panel || !FlyleafPanelOverlay.AutoHide) { suAutoHideTimer?.Stop(); return; }
         // 검색창에 입력 중이거나 메뉴가 열려 있으면 그대로 보여 줌
         if (panel.Editor is FlyleafQueuePanel { IsSearchFocused: true } || panel.Editor.ContextMenu?.IsOpen == true) { RevealSuPanel(panel, true); return; }
+        // 영상을 끌어 이동하는 중(왼쪽 버튼 누른 채)에는 숨겨진 재생목록을 새로 띄우지 않음
+        if (!suPanelRevealed && System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed) return;
         if (!GetCursorPos(out var cursor) || PresentationSource.FromVisual(overlayPanels) == null) return;
 
         Point topLeft, bottomRight;

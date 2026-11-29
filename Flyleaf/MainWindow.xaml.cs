@@ -246,7 +246,18 @@ public partial class MainWindow : Window
         if (focusSurface != null) focusSurface.Activated += PlayerWindow_Activated;
         if (focusOverlay != null) focusOverlay.Activated += PlayerWindow_Activated;
         suGestures = SuMouseGestures.Attach(MediaElement); // 팟플레이어식 마우스 동작 + 끌어서 이동
-        suGestures.SeekDragChanged += UpdateHeaderVisibility;
+        suGestures.SeekDragChanged += () =>
+        {
+            SuSeekOverlay.Visibility = suGestures.IsSeekDragging ? Visibility.Visible : Visibility.Collapsed;
+            UpdateHeaderVisibility();
+        };
+        suGestures.SeekDragUpdated += (target, duration, delta) =>
+        {
+            SuSeekTime.Text = SuMouseGestures.Format(target);
+            SuSeekDuration.Text = SuMouseGestures.Format(duration);
+            SuSeekDelta.Text = (delta >= 0 ? "▶▶ +" : "◀◀ −") + SuMouseGestures.Format(Math.Abs(delta));
+            SuSeekFill.Width = duration > 0 ? SuSeekTrack.ActualWidth * Math.Clamp((double)target / duration, 0, 1) : 0;
+        };
         RestoreStartupPanels();
         if (!MediaElement.HasOverlayPanel) MediaElement.ShowPanel("queue"); // Su: 재생목록은 항상 켜 둠        panelLayoutBaseline = ReadPanelLayout();
         // The native surface/overlay now exist; startup focus can still belong
@@ -399,6 +410,7 @@ public partial class MainWindow : Window
         bool show = fullscreen && Player.CanPlay
             ? SuHeaderVisibleInFullscreen()
             : MediaElement.HasDockedPanels || (!Player.CanPlay && Player.Status != Status.Opening) || Player.Activity.Mode == ActivityMode.FullActive;
+        if (SuSeekDragging) show = false;
         if (show != headerVisible)
         {
             headerVisible = show;
@@ -423,6 +435,7 @@ public partial class MainWindow : Window
                 ? SuPlaybackBarVisibleInFullscreen()
                 : (!Player.CanPlay && Player.Status != Status.Opening) || Player.Activity.Mode == ActivityMode.FullActive
         };
+        if (SuSeekDragging) show = false;
         if (show != playbackBarVisible)
         {
             playbackBarVisible = show;
