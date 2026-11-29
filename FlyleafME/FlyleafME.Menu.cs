@@ -118,6 +118,9 @@ public partial class FlyleafME
         ShowContextMenu(null, PlacementMode.MousePoint);
     }
 
+    /// <summary>Su플레이어: true면 오른쪽 클릭 메뉴를 앱이 직접 구성 (기본 메뉴 생략)</summary>
+    public bool SuCompactMenu { get; set; }
+
     internal void ShowContextMenu(FrameworkElement? anchor, PlacementMode placement, FlyleafPlaybackBar? playbackBar = null)
     {
         if (!IsLoaded || disposed) return;
@@ -142,6 +145,13 @@ public partial class FlyleafME
         IDisposable? activity = null;
         menu.Opened += (_, _) => activity = FlyleafPopupActivity.Hold(target);
         menu.Closed += (_, _) => { activity?.Dispose(); activity = null; if (ReferenceEquals(generalMenu, menu)) generalMenu = null; };
+
+        // Su플레이어: 간단한 메뉴만 쓰는 경우 기본 메뉴는 만들지 않고 앱이 MenuBuilding에서 채움
+        if (SuCompactMenu)
+        {
+            MenuBuilding?.Invoke(this, new FlyleafMenuBuildingEventArgs(menu));
+            return menu;
+        }
 
         var input = Group(menu, "입력");
         AddOpenQueueMenuItems(input, directInput: true);

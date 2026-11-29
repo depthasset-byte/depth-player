@@ -246,6 +246,7 @@ public partial class MainWindow : Window
         if (focusSurface != null) focusSurface.Activated += PlayerWindow_Activated;
         if (focusOverlay != null) focusOverlay.Activated += PlayerWindow_Activated;
         InitializeSuAudioOutput(); // 제목줄에 스피커/헤드셋 표시
+        MediaElement.SuCompactMenu = true; // 오른쪽 클릭 메뉴를 간단하게
         suGestures = SuMouseGestures.Attach(MediaElement); // 팟플레이어식 마우스 동작 + 끌어서 이동
         suGestures.SeekDragChanged += () =>
         {
@@ -367,6 +368,12 @@ public partial class MainWindow : Window
         if (e.ClickCount == 2)
         {
             ToggleMaximize();
+            e.Handled = true;
+        }
+        else if (WindowState == WindowState.Normal)
+        {
+            // Su: 위 제목줄을 끌면 창 이동 (영상 화면 끌기는 앞/뒤 이동으로 씀)
+            try { DragMove(); } catch (InvalidOperationException) { }
             e.Handled = true;
         }
     }
@@ -913,6 +920,7 @@ public partial class MainWindow : Window
     }
     void MediaElement_MenuBuilding(object? sender, FlyleafMenuBuildingEventArgs e)
     {
+        if (MediaElement.SuCompactMenu) { BuildSuMenu(e.Menu); return; } // Su: 오디오 출력·자막·데이터 지우기만
         AddDownloadsMenu(e.Menu);
         var window = new MenuItem { Header = "창" };
         window.SetResourceReference(StyleProperty, "FlyleafME.ThemeMenuItemStyle");
