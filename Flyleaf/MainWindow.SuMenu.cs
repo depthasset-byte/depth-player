@@ -17,6 +17,13 @@ public partial class MainWindow
         menu.MinWidth = 250;
         var player = Player;
 
+        // ── 데이터 지우기 (맨 위) ──
+        bool canDelete = FlyleafFileDelete.IsLocalFile(MediaElement.Queue.CurrentSource?.Input ?? player.Playlist.Url);
+        var delete = Item("", "데이터 지우기 (휴지통)", canDelete ? DeleteCurrentFile : null, gesture: "Del");
+        delete.SetResourceReference(ForegroundProperty, "FlyleafME.ErrorBrush");
+        menu.Items.Add(delete);
+        menu.Items.Add(Divider());
+
         // ── 오디오 출력 ──
         menu.Items.Add(Caption("", "오디오 출력"));
         if (Engine.Audio is { Failed: false })
@@ -42,14 +49,6 @@ public partial class MainWindow
         bool canPlay = player.CanPlay;
         menu.Items.Add(Item("", "자막 사용", canPlay ? () => player.Subtitles.Toggle() : null, selected: player.Subtitles.Enabled, indent: true));
         menu.Items.Add(Item("", "자막 불러오기…", player.Video.IsOpened ? LoadSubtitleFile : null, indent: true));
-
-        menu.Items.Add(Divider());
-
-        // ── 데이터 지우기 ──
-        bool canDelete = FlyleafFileDelete.IsLocalFile(MediaElement.Queue.CurrentSource?.Input ?? player.Playlist.Url);
-        var delete = Item("", "데이터 지우기 (휴지통)", canDelete ? DeleteCurrentFile : null, gesture: "Del");
-        delete.SetResourceReference(ForegroundProperty, "FlyleafME.ErrorBrush");
-        menu.Items.Add(delete);
     }
 
     void LoadSubtitleFile()

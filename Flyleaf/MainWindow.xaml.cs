@@ -246,6 +246,7 @@ public partial class MainWindow : Window
         if (focusSurface != null) focusSurface.Activated += PlayerWindow_Activated;
         if (focusOverlay != null) focusOverlay.Activated += PlayerWindow_Activated;
         InitializeSuAudioOutput(); // 제목줄에 스피커/헤드셋 표시
+        InitializeSuBarDrag(); // 아래 재생바 빈 곳을 끌어 창 이동
         MediaElement.SuCompactMenu = true; // 오른쪽 클릭 메뉴를 간단하게
         suGestures = SuMouseGestures.Attach(MediaElement); // 팟플레이어식 마우스 동작 + 끌어서 이동
         suGestures.SeekDragChanged += () =>
@@ -983,6 +984,7 @@ public partial class MainWindow : Window
 
     internal void ActivateFromTray()
     {
+        RestoreFromTray(); // Su: X로 숨겨 둔 창이면 그대로 다시 보여 줌
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         MediaElement.FocusPlayback();
@@ -992,7 +994,7 @@ public partial class MainWindow : Window
     void QueueSearch_ToolTipOpening(object sender, ToolTipEventArgs e) => QueueSearchButton.ToolTip =
         MediaElement.QueueSearchShortcut is { } shortcut ? $"재생목록 검색 ({shortcut})" : "재생목록 검색";
 
-    void Close_Click(object sender, RoutedEventArgs e) => Close();
+    void Close_Click(object sender, RoutedEventArgs e) { if (!HideToTray()) Close(); } // Su: X = 트레이로
 
     void PlayerWindow_Activated(object? sender, EventArgs e) => App.Instance.ActivatePlayerWindow(this);
 

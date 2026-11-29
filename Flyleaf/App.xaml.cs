@@ -16,6 +16,8 @@ public partial class App : Application
     public string SettingsDirectory => AppDataDirectory;
     ConfigStore store = null!;
     MainWindow? activePlayerWindow;
+    /// <summary>Su: 트레이 아이콘이 있는지 (X로 닫을 때 트레이로 숨길지 판단)</summary>
+    internal bool HasTray => tray != null && !exiting;
     SingleInstance? instance;
     TrayIcon? tray;
     bool initialized;
@@ -259,9 +261,7 @@ public partial class App : Application
         }
 
         #if DEBUG
-        store.Application.Startup.SingleInstance = false;
-        store.Application.Startup.KeepInTray = false;
-
+        // Su: 디버그 빌드로도 평소처럼 쓰므로 단일 실행·트레이를 끄지 않음 (X = 트레이, 다시 실행 = 그대로 복원)
         store.Engine.FFmpegPath     = ":FFmpeg";
         store.Engine.FFmpegLogLevel = FFmpeg.LogLevel.Warning;
         store.Engine.LogLevel       = LogLevel.Debug;
