@@ -174,7 +174,7 @@ public partial class FlyleafQueuePanel : UserControl
             if (dir != null) dirSet.Add(dir);
         }
 
-        // 다른 폴더의 하위가 아닌 폴더 = 최상위. 최상위가 하나뿐이면 그 폴더 줄은 숨기고 하위 폴더만 보여 줍니다.
+        // 다른 폴더의 하위가 아닌 폴더 = 최상위 폴더 줄.
         var rootCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string RootOf(string dir)
         {
@@ -184,7 +184,8 @@ public partial class FlyleafQueuePanel : UserControl
                 if (dirSet.Contains(parent)) root = parent;
             return rootCache[dir] = root;
         }
-        bool singleRoot = dirSet.Select(RootOf).Distinct(StringComparer.OrdinalIgnoreCase).Count() <= 1;
+        // 폴더가 하나뿐이어도 폴더 줄을 보여 주고 그 아래에 파일을 들여써서 보여 줍니다 (탐색기처럼).
+        const bool singleRoot = false;
 
         var nodes = new Dictionary<string, FolderNode>(StringComparer.OrdinalIgnoreCase);
         var top = new List<object>();
