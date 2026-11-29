@@ -52,7 +52,7 @@ internal sealed class SingleInstance : IDisposable
     {
         using var identity = WindowsIdentity.GetCurrent();
         using var process = Process.GetCurrentProcess();
-        return new($"Flyleaf.{identity.User!.Value}.{process.SessionId}");
+        return new($"SuPlayer.{identity.User!.Value}.{process.SessionId}");
     }
 
     // The application's dispatcher owns and releases the mutex.

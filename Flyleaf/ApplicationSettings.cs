@@ -134,11 +134,11 @@ public sealed class ApplicationSettings : FlyleafSettingsEditor
             startupOptions.KeepInTray = defaults.KeepInTray;
             startupOptions.AllowTransparency = defaults.AllowTransparency;
         });
-        Toggle(startup, "Single instance", "Send later launches to the running app. Takes effect after restarting Flyleaf.",
+        Toggle(startup, "Single instance", "Send later launches to the running app. Takes effect after restarting Su플레이어.",
             () => startupOptions.SingleInstance, value => startupOptions.SingleInstance = value);
-        Toggle(startup, "Keep Flyleaf in the tray", "Keep the app running after the last player window closes.",
+        Toggle(startup, "Keep Su플레이어 in the tray", "Keep the app running after the last player window closes.",
             () => startupOptions.KeepInTray, value => startupOptions.KeepInTray = value);
-        Toggle(startup, "Allow transparency", "Show the desktop through transparent video. Restart Flyleaf to apply. For transparent backgrounds and letterboxing, set Video background to #00000000.",
+        Toggle(startup, "Allow transparency", "Show the desktop through transparent video. Restart Su플레이어 to apply. For transparent backgrounds and letterboxing, set Video background to #00000000.",
             () => startupOptions.AllowTransparency, value => startupOptions.AllowTransparency = value);
         BuildEngineSettings();
         Refresh();
@@ -147,7 +147,7 @@ public sealed class ApplicationSettings : FlyleafSettingsEditor
     {
         var engine = Engine.Config;
         var group = Group("Engine · all windows", ResetEngine);
-        Toggle(group, "Disable audio", "Takes effect after restarting Flyleaf.", () => engine.DisableAudio, value => engine.DisableAudio = value);
+        Toggle(group, "Disable audio", "Takes effect after restarting Su플레이어.", () => engine.DisableAudio, value => engine.DisableAudio = value);
         var browse = new System.Windows.Controls.Button { Content = "Browse…", Margin = new Thickness(8, 0, 0, 0) };
         browse.SetResourceReference(StyleProperty, "FlyleafME.ButtonStyle");
         void SetOutput(string value)
@@ -163,7 +163,7 @@ public sealed class ApplicationSettings : FlyleafSettingsEditor
         browse.Click += (_, _) =>
         {
             var dialog = new SaveFileDialog { Title = "Select log file", DefaultExt = ".log",
-                Filter = "Log files|*.log|All files|*.*", FileName = "Flyleaf.log" };
+                Filter = "Log files|*.log|All files|*.*", FileName = "SuPlayer.log" };
             if (engine.LogOutput is { Length: > 0 } output && !output.StartsWith(':'))
                 dialog.FileName = output;
             if (dialog.ShowDialog(Window.GetWindow(this)) == true)

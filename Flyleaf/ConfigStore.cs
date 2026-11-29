@@ -32,7 +32,7 @@ internal sealed class ConfigStore(string directory)
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false), new PresentationConverter() }
     };
 
-    string PathOf(string name) => Path.Combine(directory, $"Flyleaf.{name}.json");
+    string PathOf(string name) => Path.Combine(directory, $"SuPlayer.{name}.json");
     string ConfigPath => PathOf("Config");
     Document? loaded;
     byte[]? baseline;

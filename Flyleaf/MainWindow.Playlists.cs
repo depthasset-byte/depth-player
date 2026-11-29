@@ -448,7 +448,7 @@ public partial class MainWindow
         if (path == null)
         {
             playlistStage = "Choosing playlist save path";
-            var dialog = new SaveFileDialog { Title = "Save Flyleaf playlist", Filter = "Flyleaf playlist|*.fpls", DefaultExt = FlyleafPlaylistSerializer.NativeExtension, FileName = Utils.GetValidFileName(playlistName) };
+            var dialog = new SaveFileDialog { Title = "Save Su플레이어 playlist", Filter = "Su플레이어 playlist|*.fpls", DefaultExt = FlyleafPlaylistSerializer.NativeExtension, FileName = Utils.GetValidFileName(playlistName) };
             if (dialog.ShowDialog(this) != true) return false;
             path = dialog.FileName;
         }

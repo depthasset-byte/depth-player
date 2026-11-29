@@ -24,7 +24,7 @@ internal sealed class ProfileSettings : FlyleafSettingsEditor
 
     protected override void Build()
     {
-        BeginPage("Profiles", "Changes are saved when Flyleaf exits.");
+        BeginPage("Profiles", "Changes are saved when Su플레이어 exits.");
         var profiles = App.Instance.Profiles;
         var session = owner.Profile;
         var group = Group("Active profile", null);
@@ -60,7 +60,7 @@ internal sealed class ProfileSettings : FlyleafSettingsEditor
                 DisplayChoices(selector, choices, session.Id);
                 DisplayChoices(resetSource, [(null, "Factory defaults"), .. choices.Where(choice => choice.Id != session.Id)],
                     profiles.GetResetSource(session));
-                status.Text = error ?? (session.PlayerSettingsPending ? "Open a new window or restart Flyleaf to apply the remaining player settings." : "");
+                status.Text = error ?? (session.PlayerSettingsPending ? "Open a new window or restart Su플레이어 to apply the remaining player settings." : "");
                 status.Visibility = status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             }
             finally { refreshing = false; }

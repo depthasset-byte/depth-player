@@ -35,12 +35,12 @@ internal sealed class TrayIcon : IDisposable
             item.Click += (_, _) => invoke();
             menu.Items.Add(item);
         }
-        Add("&Open Flyleaf", TrayMenuGlyph.Open, open);
+        Add("&Open Su플레이어", TrayMenuGlyph.Open, open);
         if (downloads != null) Add("&Downloads…", TrayMenuGlyph.Downloads, downloads);
         Add("&Close all windows", TrayMenuGlyph.CloseAll, closeAll);
         menu.Items.Add(new Forms.ToolStripSeparator());
         Add("E&xit", TrayMenuGlyph.Exit, exit);
-        icon = new Forms.NotifyIcon { Text = "Flyleaf", ContextMenuStrip = menu };
+        icon = new Forms.NotifyIcon { Text = "Su플레이어", ContextMenuStrip = menu };
         icon.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) open(); };
         SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
     }

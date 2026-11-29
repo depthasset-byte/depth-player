@@ -9,10 +9,10 @@ namespace Flyleaf;
 
 internal static class FileAssociations
 {
-    internal const string Handler = "Flyleaf.Media";
-    const string ApplicationName = "Flyleaf";
+    internal const string Handler = "SuPlayer.Media";
+    const string ApplicationName = "Su플레이어";
     const string ApplicationsKey = @"Software\RegisteredApplications";
-    const string CapabilitiesKey = @"Software\SuRGeoNix\Flyleaf\Capabilities";
+    const string CapabilitiesKey = @"Software\SuPlayer\Capabilities";
     const string ClassesKey = @"Software\Classes";
     const string HandlerKey = ClassesKey + @"\" + Handler;
     const string FileTypesKey = CapabilitiesKey + @"\FileAssociations";
@@ -74,7 +74,7 @@ internal static class FileAssociations
     internal static void Apply(IEnumerable<string> selected)
     {
         if (Environment.ProcessPath is not { } executable || Path.GetFileName(executable).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Start Flyleaf.exe to manage file associations.");
+            throw new InvalidOperationException("Start SuPlayer.exe to manage file associations.");
         ApplyRegistration(Registry.CurrentUser, executable, selected);
         SHChangeNotify(0x08000000, 0, 0, 0); // SHCNE_ASSOCCHANGED, SHCNF_IDLIST
     }
@@ -93,7 +93,7 @@ internal static class FileAssociations
         if (currentHandler != null)
         {
             // Retain the handler after deselection so existing Windows defaults can still open it.
-            currentHandler.SetValue("", "Flyleaf media file");
+            currentHandler.SetValue("", "Su플레이어 media file");
             using var defaultIcon = currentHandler.CreateSubKey("DefaultIcon");
             defaultIcon.SetValue("", icon);
             using var open = currentHandler.CreateSubKey(@"shell\open");
@@ -104,7 +104,7 @@ internal static class FileAssociations
 
         using var capabilities = user.CreateSubKey(CapabilitiesKey);
         capabilities.SetValue("ApplicationName", ApplicationName);
-        capabilities.SetValue("ApplicationDescription", "Play media and open playlists in Flyleaf.");
+        capabilities.SetValue("ApplicationDescription", "Play media and open playlists in Su플레이어.");
         capabilities.SetValue("ApplicationIcon", icon);
         using var fileTypes = capabilities.CreateSubKey("FileAssociations");
         var extensions = enabled.Concat(fileTypes.GetValueNames().Where(extension =>

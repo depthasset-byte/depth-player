@@ -12,7 +12,7 @@ public partial class App : Application
     public static App Instance => (App)Current;
     public AppConfig Config => store.Application;
     static readonly string AppDataDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flyleaf");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuPlayer");
     public string SettingsDirectory => AppDataDirectory;
     ConfigStore store = null!;
     MainWindow? activePlayerWindow;
@@ -275,7 +275,7 @@ public partial class App : Application
                 if (instance.ForwardAsync(launch).GetAwaiter().GetResult()) { Shutdown(); return; }
                 if (!instance.TryAcquire())
                 {
-                    MessageBox.Show("The running Flyleaf instance did not respond.", "Flyleaf", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("The running Su플레이어 instance did not respond.", "Su플레이어", MessageBoxButton.OK, MessageBoxImage.Warning);
                     Shutdown(1);
                     return;
                 }
@@ -296,8 +296,8 @@ public partial class App : Application
         try { Engine.Start(store.Engine); }
         catch (Exception ex)
         {
-            MessageBox.Show($"Flyleaf could not initialize its engine.\n\n{ex.Message}\n\nApplication directory: {AppContext.BaseDirectory}",
-                "Flyleaf startup failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Su플레이어 could not initialize its engine.\n\n{ex.Message}\n\nApplication directory: {AppContext.BaseDirectory}",
+                "Su플레이어 startup failed", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
         }
@@ -309,7 +309,7 @@ public partial class App : Application
         base.OnStartup(e);
         OpenLaunch(launch);
         if (store.LoadError != null)
-            MessageBox.Show(MainWindow, $"Flyleaf is using defaults for settings that could not be loaded.\n\n{store.LoadError}",
+            MessageBox.Show(MainWindow, $"Su플레이어 is using defaults for settings that could not be loaded.\n\n{store.LoadError}",
                 "Settings load failed", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 

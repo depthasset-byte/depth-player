@@ -49,13 +49,13 @@ public static class FlyleafPlaylistSerializer
         {
             using var json = JsonDocument.Parse(text);
             if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("version", out _) || !json.RootElement.TryGetProperty("entries", out _))
-                throw new FormatException("A Flyleaf playlist requires version and entries fields.");
+                throw new FormatException("A Su플레이어 playlist requires version and entries fields.");
             document = JsonSerializer.Deserialize<FlyleafPlaylistDocument>(text, Options) ?? throw new FormatException("The playlist document is empty.");
             if (document.Version != 1) throw new FormatException($"Unsupported playlist version {document.Version}.");
         }
         else if (extension is M3UExtension or M3U8Extension) document = ReadM3U(text);
         else if (extension == PlsExtension) document = ReadPLS(text);
-        else throw new FormatException("Choose a Flyleaf playlist, M3U/M3U8 or PLS file.");
+        else throw new FormatException("Choose a Su플레이어 playlist, M3U/M3U8 or PLS file.");
         if (document.Entries == null || document.Entries.Any(entry => entry == null || string.IsNullOrWhiteSpace(entry.Input)))
             throw new FormatException("Every playlist entry must have an input.");
         foreach (var entry in document.Entries) entry.Input = Resolve(entry.Input, baseUri);

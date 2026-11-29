@@ -25,7 +25,7 @@ internal sealed class FileAssociationSettings : StackPanel
         Children.Add(title);
         var help = new TextBlock
         {
-            Text = "Choose which extensions offer Flyleaf in Open with. Set double-click defaults in Windows.",
+            Text = "Choose which extensions offer Su플레이어 in Open with. Set double-click defaults in Windows.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8)
         };
         help.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.SecondaryTextBrush");
@@ -47,8 +47,8 @@ internal sealed class FileAssociationSettings : StackPanel
             var selected = rows.Where(row => row.Value.Choice.IsChecked == true).Select(row => row.Key).ToArray();
             FileAssociations.Apply(selected);
             RefreshDefaults();
-            status.Text = selected.Length == 0 ? "Flyleaf’s Open with registration was cleared."
-                : $"Flyleaf is registered for {selected.Length} extensions. Windows manages the defaults.";
+            status.Text = selected.Length == 0 ? "Su플레이어’s Open with registration was cleared."
+                : $"Su플레이어 is registered for {selected.Length} extensions. Windows manages the defaults.";
         });
         windows.Click += (_, _) => Run(FileAssociations.OpenWindowsDefaults);
         Loaded += (_, _) =>
@@ -206,7 +206,7 @@ internal sealed class FileAssociationSettings : StackPanel
         {
             bool isDefault = FileAssociations.IsDefault(extension);
             row.Default.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
-            AutomationProperties.SetHelpText(row.Choice, isDefault ? "Flyleaf is the Windows default." : "");
+            AutomationProperties.SetHelpText(row.Choice, isDefault ? "Su플레이어 is the Windows default." : "");
         }
     }
 
