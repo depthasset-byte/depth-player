@@ -13,6 +13,14 @@ public static class FlyleafPanelOverlay
     {
         public double BackgroundOpacity { get; set; } = DefaultOpacity;
         public double ControlsOpacity { get; set; } = DefaultControlsOpacity;
+        public bool AutoHide { get; set; }
+    }
+
+    /// <summary>재생목록 자동 숨김: 켜면 평소엔 숨겨 두고 마우스가 재생목록 자리로 가면 보여 줌</summary>
+    public static bool AutoHide
+    {
+        get => Current.AutoHide;
+        set { if (Current.AutoHide == value) return; Current.AutoHide = value; Changed?.Invoke(null, EventArgs.Empty); }
     }
 
     public const double DefaultOpacity = 0.6, DefaultControlsOpacity = 0.7;

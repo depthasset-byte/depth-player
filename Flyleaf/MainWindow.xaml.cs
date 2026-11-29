@@ -246,6 +246,7 @@ public partial class MainWindow : Window
         if (focusOverlay != null) focusOverlay.Activated += PlayerWindow_Activated;
         SuMouseGestures.Attach(MediaElement); // 팟플레이어식 마우스 동작
         RestoreStartupPanels();
+        if (!MediaElement.HasOverlayPanel) MediaElement.ShowPanel("queue"); // Su: 재생목록은 항상 켜 둠
         panelLayoutBaseline = ReadPanelLayout();
         // The native surface/overlay now exist; startup focus can still belong
         // to the owner, which does not receive the host's playback key handlers.

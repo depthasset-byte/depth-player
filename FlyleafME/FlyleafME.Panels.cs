@@ -238,6 +238,7 @@ public partial class FlyleafME
         PlaceHeader();
         UpdateDockLimits();
         if (osdBarsObserved) UpdateOSDMargin(); // Su: 재생목록을 열고 닫을 때 알림 위치도 맞춤
+        UpdateSuAutoHide();
         if (!viewportNotificationQueued)
         {
             viewportNotificationQueued = true;

@@ -30,6 +30,7 @@ public partial class FlyleafQueuePanel : UserControl
     public FlyleafQueuePanel()
     {
         InitializeComponent(); Items.ItemsSource = rows;
+        CreateAutoHideBox();
         SearchBox.TextChanged += Search_TextChanged;
         Loaded += (_, _) => { Attach(); InitializeOpacitySliders(); };
         Unloaded += (_, _) => { Detach(); FlyleafPanelOverlay.Save(); };
@@ -280,13 +281,33 @@ public partial class FlyleafQueuePanel : UserControl
         return panel;
     }
 
+    // 정렬·섞기 줄 오른쪽에 "자동 숨김" 체크
+    void CreateAutoHideBox()
+    {
+        autoHideBox = new CheckBox
+        {
+            Content = "자동 숨김", FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0),
+            ToolTip = "켜면 재생목록을 숨겨 두고, 마우스가 재생목록 자리(오른쪽)로 가면 보여 줍니다"
+        };
+        autoHideBox.SetResourceReference(StyleProperty, "FlyleafME.CheckBoxStyle");
+        autoHideBox.Checked += (_, _) => { if (!opacityLoading) { FlyleafPanelOverlay.AutoHide = true; FlyleafPanelOverlay.Save(); } };
+        autoHideBox.Unchecked += (_, _) => { if (!opacityLoading) { FlyleafPanelOverlay.AutoHide = false; FlyleafPanelOverlay.Save(); } };
+        PlaybackTools.Children.Add(autoHideBox);
+        opacityLoading = true; autoHideBox.IsChecked = FlyleafPanelOverlay.AutoHide; opacityLoading = false;
+    }
+
+    CheckBox? autoHideBox;
+
+    /// <summary>검색창에 입력 중인지 (자동 숨김 중에도 그동안은 보여 줌)</summary>
+    internal bool IsSearchFocused => SearchBox.IsKeyboardFocusWithin || Items.ContextMenu?.IsOpen == true;
+
     Slider AddOpacitySlider(Panel host, string label, string description, Action<double> apply)
     {
         var text = new TextBlock { Text = label, FontSize = 10, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(host.Children.Count == 0 ? 0 : 8, 0, 4, 0) };
         text.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.SecondaryTextBrush");
         var slider = new Slider
         {
-            Width = 52, Height = 20, Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10,
+            Width = 44, Height = 20, Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10,
             IsSnapToTickEnabled = true, TickFrequency = 5, VerticalAlignment = VerticalAlignment.Center
         };
         slider.SetResourceReference(StyleProperty, "FlyleafME.PlaybackVolumeStyle");
@@ -307,6 +328,7 @@ public partial class FlyleafQueuePanel : UserControl
         opacityLoading = true;
         backgroundSlider.Value = Math.Round(FlyleafPanelOverlay.BackgroundOpacity * 100);
         controlsSlider.Value = Math.Round(FlyleafPanelOverlay.ControlsOpacity * 100);
+        if (autoHideBox != null) autoHideBox.IsChecked = FlyleafPanelOverlay.AutoHide;
         opacityLoading = false;
     }
     #endregion
