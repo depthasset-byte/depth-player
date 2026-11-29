@@ -63,7 +63,7 @@ public partial class FlyleafME
             else
             {
                 panel.Width = Math.Min(panel.PreferredWidth, Math.Max(180, Host.ActualWidth - 24));
-                panel.Margin = new Thickness(12, 54, 12, 120);
+                panel.Margin = new Thickness(12, 32, 12, 72); // Su: 얇은 제목줄·한 줄 재생바에 맞춤
                 panel.HorizontalAlignment = side == FlyleafPanelSide.Left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             }
             overlayPanels.Children.Add(panel);

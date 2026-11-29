@@ -22,12 +22,14 @@ public partial class MainWindow
     bool playlistClosePromptQueued;
     string playlistStage = "Starting playlist operation";
     bool PlaylistDirty => savedQueueRevision != MediaElement.Queue.Revision;
-    bool ShouldConfirmPlaylistChanges => PlaylistDirty && App.Instance.Config.ConfirmUnsavedQueueChanges &&
+    // Su: 앨범 탭에서 보던 목록은 앨범에 자동 저장되므로 묻지 않음
+    bool ShouldConfirmPlaylistChanges => PlaylistDirty && App.Instance.Config.ConfirmUnsavedQueueChanges && MediaElement.Albums.Selected.IsLive &&
         (playlistPath != null || MediaElement.Queue.TotalItems > 1);
     TaskCompletionSource? playlistIdle;
 
     static readonly FlyleafShortcutGesture NewWindowShortcut = new(Key.N, Ctrl: true, IsKeyUp: true);
     static readonly FlyleafShortcutGesture CloseWindowShortcut = new(Key.W, Ctrl: true, IsKeyUp: true);
+    static readonly FlyleafShortcutGesture PlaylistShortcut = new(Key.F6, IsKeyUp: true); // Su: 팟플레이어처럼 F6 = 재생목록
 
     void OpenNewPlayerWindow()
     {
@@ -54,6 +56,7 @@ public partial class MainWindow
         var bindings = Player.Config.Playback.KeyBindings.Keys;
         EnsureWindowShortcut("app.newWindow", NewWindowShortcut);
         EnsureWindowShortcut("app.closeWindow", CloseWindowShortcut);
+        EnsureWindowShortcut("app.playlist", PlaylistShortcut);
         foreach (var binding in bindings)
         {
             var actionId = GetApplicationActionId(binding);
@@ -66,6 +69,7 @@ public partial class MainWindow
                 "app.paste" => PasteMediaInput,
                 "app.newWindow" => OpenNewPlayerWindow,
                 "app.closeWindow" => ClosePlayerWindow,
+                "app.playlist" => () => MediaElement.TogglePanel("queue"),
                 _ => throw new InvalidOperationException($"Unknown application action '{actionId}'.")
             };
             binding.SetAction(command, binding.IsKeyUp);
@@ -90,7 +94,7 @@ public partial class MainWindow
     {
         KeyBindingAction.OpenFromFileDialog => "app.open",
         KeyBindingAction.OpenFromClipboard => "app.paste",
-        KeyBindingAction.Custom when binding.ActionName is "app.open" or "app.paste" or "app.newWindow" or "app.closeWindow" => binding.ActionName,
+        KeyBindingAction.Custom when binding.ActionName is "app.open" or "app.paste" or "app.newWindow" or "app.closeWindow" or "app.playlist" => binding.ActionName,
         _ => null
     };
 
@@ -196,7 +200,7 @@ public partial class MainWindow
             {
                 case FlyleafPlaylistAction.New:
                     if (!await ConfirmPlaylistReplacement()) return;
-                    MediaElement.Queue.Clear(); playlistPath = null; playlistName = "새 재생목록";
+                    MediaElement.Albums.ReturnToLive(); MediaElement.Queue.Clear(); playlistPath = null; playlistName = "새 재생목록";
                     savedQueueRevision = MediaElement.Queue.Revision;
                     break;
                 case FlyleafPlaylistAction.Open:
@@ -254,7 +258,7 @@ public partial class MainWindow
         if (!append)
         {
             if (!await ConfirmPlaylistReplacement() || playlistDisposed) return;
-            MediaElement.Queue.Clear(); playlistPath = null; playlistName = "재생목록";
+            MediaElement.Albums.ReturnToLive(); MediaElement.Queue.Clear(); playlistPath = null; playlistName = "재생목록";
             savedQueueRevision = MediaElement.Queue.Revision;
             UpdatePlaylistStatus();
         }
@@ -376,6 +380,7 @@ public partial class MainWindow
             if (!append && !await ConfirmPlaylistReplacement()) return;
             if (playlistDisposed) return;
             bool wasEmpty = MediaElement.Queue.Sources.Count == 0;
+            if (!append) MediaElement.Albums.ReturnToLive(); // Su: 앨범을 덮어쓰지 않게
             MediaElement.Queue.ApplyEntries(paths.Select(path => new FlyleafQueueEntry { Input = path }), append);
             if (append) PlayFirstAddedQueueItem(wasEmpty);
             else
@@ -433,7 +438,7 @@ public partial class MainWindow
         inputs = inputs.Select(input => FlyleafDiscInput.FromFolder(input) ?? input).ToArray();
         if (inputs.Count == 1 && IsPlaylistInput(inputs[0])) { await LoadPlaylist(inputs[0], false); return; }
         if (!await ConfirmPlaylistReplacement() || playlistDisposed) return;
-        MediaElement.Queue.Clear(); playlistPath = null; playlistName = "재생목록";
+        MediaElement.Albums.ReturnToLive(); MediaElement.Queue.Clear(); playlistPath = null; playlistName = "재생목록";
         savedQueueRevision = MediaElement.Queue.Revision;
         await AppendQueueInputs(inputs);
         if (playlistDisposed) return;

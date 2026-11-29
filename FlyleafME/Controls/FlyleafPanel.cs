@@ -127,6 +127,9 @@ public sealed class FlyleafPanel : Border
 
     internal void RefreshPresentation()
     {
+        // Su플레이어: 영상 위에 뜨는 패널은 반투명 배경으로 영상이 비쳐 보이게
+        SetResourceReference(BackgroundProperty, Mode == FlyleafPanelMode.Overlay && !Definition.FillOverlayArea
+            ? "FlyleafME.PanelOverlayBrush" : "FlyleafME.SurfaceBrush");
         placementButton.Content = (Mode == FlyleafPanelMode.Overlay && Definition.FillOverlayArea ? "플레이어 영역" : Mode switch { FlyleafPanelMode.Overlay => "오버레이", FlyleafPanelMode.Docked => "고정", FlyleafPanelMode.Floating => "떠 있음", _ => Mode.ToString() }) + " ▾";
         fullscreenPin.Visibility = Mode == FlyleafPanelMode.Docked ? Visibility.Visible : Visibility.Collapsed;
         fullscreenPin.IsChecked = PinnedInFullscreen;

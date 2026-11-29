@@ -142,6 +142,7 @@ public sealed class FlyleafKeybindingsSettings : FlyleafSettingsEditor
         "app.paste" => "미디어 입력 붙여넣기",
         "app.newWindow" => "새 창",
         "app.closeWindow" => "창 닫기",
+        "app.playlist" => "재생목록 보이기/숨기기",
         "control.subtitles.up" => "자막 · 위로 이동",
         "control.subtitles.down" => "자막 · 아래로 이동",
         "control.subtitles.larger" => "자막 · 글자 크게",

@@ -375,11 +375,15 @@ public partial class FlyleafME
         if (!append && Queue.Sources.FirstOrDefault() is { } first)
             Queue.Open(first, play: Player?.Config.Playback.AutoPlay == true);
     }
-    public string? PromptForInput(string title, string label, string acceptLabel = "열기")
+    public string? PromptForInput(string title, string label, string acceptLabel = "열기") => PromptForText(title, label, acceptLabel, null);
+
+    /// <summary>Su플레이어: 처음 값을 채워 둔 입력 창 (앨범 이름 바꾸기 등)</summary>
+    public string? PromptForText(string title, string label, string acceptLabel, string? initialText)
     {
         Dispatcher.VerifyAccess(); ObjectDisposedException.ThrowIf(disposed, this);
         using var activity = FlyleafPopupActivity.Hold(Player);
         var dialog = new FlyleafInputDialog(title, label, acceptLabel) { Owner = Window.GetWindow(this) };
+        if (!string.IsNullOrEmpty(initialText)) { dialog.Input.Text = initialText; dialog.Input.SelectAll(); }
         dialog.Resources.MergedDictionaries.Add(Resources);
         return dialog.ShowDialog() == true && !disposed ? dialog.Input.Text.Trim() : null;
     }

@@ -145,6 +145,7 @@ public partial class MainWindow : Window
             .GroupBy(binding => binding.Id!).ToDictionary(group => group.Key, group => group.First().Gesture);
         customKeybindingDefaults["app.newWindow"] = NewWindowShortcut;
         customKeybindingDefaults["app.closeWindow"] = CloseWindowShortcut;
+        customKeybindingDefaults["app.playlist"] = PlaylistShortcut;
         MediaElement.RegisterDefaultPanels(settings =>
         {
             settings.CustomKeybindingDefaults = customKeybindingDefaults;

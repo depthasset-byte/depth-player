@@ -39,6 +39,10 @@ public sealed class FlyleafQueueSource : NotifyPropertyChanged
     internal void Number(int value) { if (Set(ref itemNumber, value, propertyName: nameof(ItemNumber))) Raise(nameof(IndexText)); }
     public string IndexText => itemNumber <= 0 ? "" : children.Count > 0 ? $"{itemNumber}–{itemNumber + children.Count - 1}" : itemNumber.ToString();
     public ReadOnlyObservableCollection<FlyleafQueueChild> Children { get; }
+    // Su플레이어 폴더 보기: 재생목록에서 폴더 깊이만큼 들여쓰기
+    System.Windows.Thickness indent;
+    public System.Windows.Thickness Indent => indent;
+    internal void SetDepth(int depth) => Set(ref indent, new System.Windows.Thickness(depth * 16, 0, 0, 0), propertyName: nameof(Indent));
     internal FlyleafQueueSource(string input, string? userAgent = null, string? referrer = null)
     {
         Input = input;
@@ -193,6 +197,40 @@ public sealed class FlyleafQueue : NotifyPropertyChanged, IDisposable
         foreach (var source in prepared) AddSource(source);
         if (prepared.Length > 0) Edited();
         NotifyNavigation();
+    }
+    /// <summary>
+    /// Su플레이어 앨범 전환용: 재생은 멈추지 않고 목록만 바꿉니다.
+    /// 지금 재생 중인 파일이 새 목록에도 있으면 그 항목을 현재 항목으로 이어 갑니다.
+    /// </summary>
+    public void ReplaceEntries(IEnumerable<FlyleafQueueEntry> entries)
+    {
+        dispatcher.VerifyAccess(); ObjectDisposedException.ThrowIf(disposed, this);
+        var playingInput = currentSource?.Input;
+        var prepared = new List<FlyleafQueueSource>();
+        foreach (var entry in entries)
+        {
+            try
+            {
+                var source = CreateSource(entry.Input, entry.UserAgent, entry.Referrer);
+                if (!string.IsNullOrWhiteSpace(entry.Title)) source.Title = entry.Title;
+                prepared.Add(source);
+            }
+            catch (ArgumentException) { }
+        }
+        generation++; pending = nextRequest = null; navigationSource = null; navigationChild = null; navigationFailed = false;
+        highlightedSource?.Mark(false); highlightedSource?.UnmarkChildren(); highlightedSource = null;
+        foreach (var source in sources) source.PropertyChanged -= SourceChanged;
+        sources.Clear();
+        foreach (var source in prepared) AddSource(source);
+        var match = playingInput == null ? null : prepared.FirstOrDefault(source => names.Equals(source.Input, playingInput));
+        SetCurrent(null);
+        if (match != null)
+        {
+            SetCurrent(match);
+            if (player is { IsDisposed: false, CanPlay: true } ready) BeginProgression(ready);
+        }
+        SetMessage(""); Raise(nameof(IsOpening)); Raise(nameof(IsAutoAdvancing));
+        Edited(); NotifyNavigation();
     }
     public void Remove(FlyleafQueueSource source) => Remove([source]);
     public void Remove(IEnumerable<FlyleafQueueSource> selection)

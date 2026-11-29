@@ -23,6 +23,10 @@ public partial class FlyleafQueuePanel : UserControl
     string searchText = "";
     bool IsSearching => searchText.Length != 0;
     IDisposable? queueMenuActivity;
+    // Su플레이어: 폴더 보기와 앨범
+    readonly HashSet<string> collapsedFolders = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, FlyleafQueueFolder> folderRows = new(StringComparer.OrdinalIgnoreCase);
+    FlyleafAlbums? albums;
     public FlyleafQueuePanel()
     {
         InitializeComponent(); Items.ItemsSource = rows;
@@ -52,6 +56,8 @@ public partial class FlyleafQueuePanel : UserControl
         if (queue != null) queue.PropertyChanged -= QueueChanged;
         queue = observedContext?.MediaElement?.Queue;
         if (queue != null) queue.PropertyChanged += QueueChanged;
+        albums = observedContext?.MediaElement?.Albums;
+        AlbumTabs.ItemsSource = albums?.Albums;
         DataContext = queue; RefreshRows();
     }
     void QueueChanged(object? sender, PropertyChangedEventArgs e)
@@ -77,15 +83,12 @@ public partial class FlyleafQueuePanel : UserControl
         SortQueueButton.IsEnabled = queue?.Sources.Count >= 2;
         var desired = new List<object>();
         int matches = 0;
-        if (queue != null)
+        if (queue != null && !IsSearching) BuildFolderRows(desired);
+        else if (queue != null)
             foreach (var source in queue.Sources)
             {
-                if (!IsSearching)
-                {
-                    desired.Add(source);
-                    if (!collapsed.Contains(source)) desired.AddRange(source.Children);
-                }
-                else if (FlyleafQueueSearch.Matches(source, searchText))
+                source.SetDepth(0);
+                if (FlyleafQueueSearch.Matches(source, searchText))
                 {
                     desired.Add(source); desired.AddRange(source.Children);
                     matches += Math.Max(1, source.Children.Count);
@@ -114,7 +117,194 @@ public partial class FlyleafQueuePanel : UserControl
         collapsed.RemoveWhere(source => queue?.Sources.Contains(source) != true);
         UpdateSelection();
     }
-    void UpdateSelection() => RemoveSelection.IsEnabled = Items.SelectedItems.OfType<FlyleafQueueSource>().Any();
+    void UpdateSelection() => RemoveSelection.IsEnabled = SelectedSources(Items.SelectedItems.Cast<object>()).Length > 0;
+
+    // 선택한 항목 + 선택한 폴더 안의 항목
+    static FlyleafQueueSource[] SelectedSources(IEnumerable<object> selection) => selection
+        .SelectMany(item => item switch
+        {
+            FlyleafQueueSource source => [source],
+            FlyleafQueueFolder folder => folder.Sources,
+            _ => Enumerable.Empty<FlyleafQueueSource>()
+        }).Distinct().ToArray();
+
+    #region Su플레이어 폴더 보기 (탐색기처럼 폴더를 폴더로 표시)
+    sealed class FolderNode(string path, string name, int depth, bool isVirtual)
+    {
+        public string Path = path, Name = name;
+        public int Depth = depth;
+        public bool Virtual = isVirtual;
+        public readonly List<object> Items = [];
+        public int Count;
+    }
+
+    static string? LocalDirectory(string input)
+    {
+        try
+        {
+            if (input.Contains("://", StringComparison.Ordinal) || !System.IO.Path.IsPathFullyQualified(input)) return null;
+            var dir = System.IO.Path.GetDirectoryName(input.TrimEnd('\\', '/'));
+            return string.IsNullOrEmpty(dir) ? null : dir.TrimEnd('\\', '/');
+        }
+        catch { return null; }
+    }
+
+    static string? ParentDirectory(string dir)
+    {
+        try { var parent = System.IO.Path.GetDirectoryName(dir); return string.IsNullOrEmpty(parent) ? null : parent.TrimEnd('\\', '/'); }
+        catch { return null; }
+    }
+
+    static string FolderName(string dir)
+    {
+        var name = System.IO.Path.GetFileName(dir);
+        return string.IsNullOrEmpty(name) ? dir : name;
+    }
+
+    void BuildFolderRows(List<object> desired)
+    {
+        var sources = queue!.Sources;
+        var directoryOf = new Dictionary<FlyleafQueueSource, string?>();
+        var dirSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var source in sources)
+        {
+            var dir = LocalDirectory(source.Input);
+            directoryOf[source] = dir;
+            if (dir != null) dirSet.Add(dir);
+        }
+
+        // 다른 폴더의 하위가 아닌 폴더 = 최상위. 최상위가 하나뿐이면 그 폴더 줄은 숨기고 하위 폴더만 보여 줍니다.
+        var rootCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string RootOf(string dir)
+        {
+            if (rootCache.TryGetValue(dir, out var cached)) return cached;
+            var root = dir;
+            for (var parent = ParentDirectory(dir); parent != null; parent = ParentDirectory(parent))
+                if (dirSet.Contains(parent)) root = parent;
+            return rootCache[dir] = root;
+        }
+        bool singleRoot = dirSet.Select(RootOf).Distinct(StringComparer.OrdinalIgnoreCase).Count() <= 1;
+
+        var nodes = new Dictionary<string, FolderNode>(StringComparer.OrdinalIgnoreCase);
+        var top = new List<object>();
+        FolderNode GetNode(string path, string root)
+        {
+            if (nodes.TryGetValue(path, out var existing)) return existing;
+            FolderNode node;
+            if (string.Equals(path, root, StringComparison.OrdinalIgnoreCase))
+            {
+                node = new FolderNode(path, FolderName(path), singleRoot ? -1 : 0, singleRoot);
+                top.Add(node);
+            }
+            else
+            {
+                var parent = GetNode(ParentDirectory(path) ?? root, root);
+                node = new FolderNode(path, FolderName(path), parent.Depth + 1, false);
+                parent.Items.Add(node);
+            }
+            return nodes[path] = node;
+        }
+
+        foreach (var source in sources)
+        {
+            var dir = directoryOf[source];
+            if (dir == null) { top.Add(source); continue; }
+            GetNode(dir, RootOf(dir)).Items.Add(source);
+        }
+
+        int CountFiles(FolderNode node)
+        {
+            node.Count = node.Items.Sum(item => item is FolderNode child ? CountFiles(child) : 1);
+            return node.Count;
+        }
+        foreach (var node in top.OfType<FolderNode>()) CountFiles(node);
+
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Emit(object item, int depth)
+        {
+            if (item is FlyleafQueueSource source)
+            {
+                source.SetDepth(depth);
+                desired.Add(source);
+                if (!collapsed.Contains(source)) desired.AddRange(source.Children);
+                return;
+            }
+            var node = (FolderNode)item;
+            if (node.Virtual) { foreach (var child in node.Items) Emit(child, 0); return; }
+            if (!folderRows.TryGetValue(node.Path, out var row)) folderRows[node.Path] = row = new FlyleafQueueFolder(node.Path, node.Name);
+            used.Add(node.Path);
+            bool expanded = !collapsedFolders.Contains(node.Path);
+            row.Update(node.Depth, node.Count, expanded, CollectSources(node));
+            desired.Add(row);
+            if (expanded) foreach (var child in node.Items) Emit(child, node.Depth + 1);
+        }
+        foreach (var item in top) Emit(item, 0);
+
+        foreach (var stale in folderRows.Keys.Where(key => !used.Contains(key)).ToArray()) folderRows.Remove(stale);
+        collapsedFolders.RemoveWhere(path => !folderRows.ContainsKey(path));
+    }
+
+    static List<FlyleafQueueSource> CollectSources(FolderNode node)
+    {
+        var list = new List<FlyleafQueueSource>();
+        void Walk(FolderNode n) { foreach (var item in n.Items) if (item is FolderNode child) Walk(child); else list.Add((FlyleafQueueSource)item); }
+        Walk(node);
+        return list;
+    }
+
+    void ToggleFolder(FlyleafQueueFolder folder, bool? expand = null)
+    {
+        bool target = expand ?? !folder.IsExpanded;
+        if (target) collapsedFolders.Remove(folder.FullPath); else collapsedFolders.Add(folder.FullPath);
+        RefreshRows();
+    }
+    #endregion
+
+    #region Su플레이어 앨범 (팟플레이어식 재생목록 탭)
+    void AddAlbum_Click(object sender, RoutedEventArgs e) => AddAlbum();
+
+    void AddAlbum()
+    {
+        if (albums == null || Context?.MediaElement is not { } view) return;
+        var name = view.PromptForText("앨범 추가", "새 앨범 이름", "추가", $"앨범 {albums.Albums.Count}");
+        if (name == null) return;
+        albums.Add(name);
+        view.ShowOSD($"앨범 '{albums.Selected.Name}' 추가함");
+    }
+
+    void AlbumTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton { Tag: FlyleafAlbum album } tab || albums == null) return;
+        albums.Select(album);
+        tab.IsChecked = album.IsSelected;
+        SearchBox.Clear();
+    }
+
+    void AlbumTab_RightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: FlyleafAlbum album } tab || albums == null || Context?.MediaElement is not { } view) return;
+        e.Handled = true;
+        var menu = CreateToolbarMenu(tab);
+        FlyleafMenuItems.Add(menu, "이 앨범 열기", album.IsSelected ? null : () => albums.Select(album));
+        if (!album.IsLive)
+        {
+            FlyleafMenuItems.Add(menu, "이름 바꾸기…", () =>
+            {
+                var name = view.PromptForText("앨범 이름 바꾸기", "앨범 이름", "바꾸기", album.Name);
+                if (name != null) albums.Rename(album, name);
+            });
+            FlyleafMenuItems.Add(menu, "앨범 삭제", () =>
+            {
+                if (MessageBox.Show(Window.GetWindow(this), $"'{album.Name}' 앨범을 삭제할까요?\n앨범에 담긴 목록도 함께 지워집니다 (파일은 지워지지 않음).",
+                        "앨범 삭제", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    albums.Delete(album);
+            });
+        }
+        FlyleafMenuItems.Separator(menu);
+        FlyleafMenuItems.Add(menu, "새 앨범…", AddAlbum);
+        OpenToolbarMenu(menu);
+    }
+    #endregion
     void Items_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateSelection();
     void Expand_Click(object sender, RoutedEventArgs e)
     {
@@ -129,15 +319,21 @@ public partial class FlyleafQueuePanel : UserControl
     {
         if (item is FlyleafQueueSource source) queue?.Open(source);
         else if (item is FlyleafQueueChild child) queue?.Open(child.Source, child);
+        else if (item is FlyleafQueueFolder { Sources.Length: > 0 } folder) queue?.Open(folder.Sources[0]); // 폴더 = 첫 파일부터
     }
     static T? Ancestor<T>(DependencyObject? element) where T : DependencyObject
     {
         while (element != null) { if (element is T match) return match; element = VisualTreeHelper.GetParent(element); }
         return null;
     }
-    void Remove_Click(object sender, RoutedEventArgs e) => queue?.Remove(Items.SelectedItems.OfType<FlyleafQueueSource>().ToArray());
+    void Remove_Click(object sender, RoutedEventArgs e) => queue?.Remove(SelectedSources(Items.SelectedItems.Cast<object>()));
     void Items_KeyDown(object sender, KeyEventArgs e)
     {
+        if (Items.SelectedItem is FlyleafQueueFolder folder && e.Key is Key.Enter or Key.Left or Key.Right && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            ToggleFolder(folder, e.Key switch { Key.Left => false, Key.Right => true, _ => null });
+            e.Handled = true; return;
+        }
         if (e.Key == Key.Delete) { Remove_Click(sender, e); e.Handled = true; }
         else if (e.Key == Key.Enter) { PlayItem(Items.SelectedItem); e.Handled = true; }
     }
@@ -146,6 +342,16 @@ public partial class FlyleafQueuePanel : UserControl
         dragSource = null; deferredSelection = false;
         if (e.OriginalSource is not DependencyObject original || Ancestor<ButtonBase>(original) != null) return;
         var row = Ancestor<ListBoxItem>(original);
+        if (row?.DataContext is FlyleafQueueFolder folder)
+        {
+            // 폴더 줄: 화살표 쪽 클릭이나 더블클릭으로 펼치기/접기
+            bool onChevron = e.GetPosition(row).X <= folder.Indent.Left + 26;
+            if (e.ClickCount == 2 || onChevron)
+            {
+                Items.SelectedItem = folder; ToggleFolder(folder); e.Handled = true;
+            }
+            return;
+        }
         if (row != null && e.ClickCount == 2)
         {
             Items.SelectedItem = row.DataContext;
@@ -278,8 +484,16 @@ public partial class FlyleafQueuePanel : UserControl
         {
             var selection = Items.SelectedItems.Contains(rowItem)
                 ? Items.SelectedItems.Cast<object>() : new[] { item };
-            var removable = selection.OfType<FlyleafQueueSource>().ToArray();
+            var removable = SelectedSources(selection);
 
+            if (item is FlyleafQueueFolder folder)
+            {
+                FlyleafMenuItems.Add(menu, folder.IsExpanded ? "폴더 접기" : "폴더 펼치기", () => ToggleFolder(folder));
+                FlyleafMenuItems.Add(menu, "폴더 처음부터 재생", target.HasPlayer && folder.Sources.Length > 0 ? () => PlayItem(folder) : null);
+                FlyleafMenuItems.Add(menu, "폴더를 재생목록에서 제거", () => target.Remove(folder.Sources));
+                FlyleafMenuItems.Separator(menu);
+            }
+            else
             FlyleafMenuItems.Add(menu, "재생", target.HasPlayer ? () => PlayItem(item) : null).InputGestureText = "Enter";
             FlyleafMenuItems.Add(menu, "선택 항목 제거", removable.Length > 0 ? () => target.Remove(removable) : null)
                 .InputGestureText = "Delete";

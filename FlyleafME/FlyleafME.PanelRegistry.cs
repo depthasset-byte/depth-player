@@ -35,7 +35,9 @@ public partial class FlyleafME
         Add(new("video", "영상 조정", c => new FlyleafVideoPanel { Context = c })
         { MinimumWidth = 300, PreferredWidth = 360, PreferredFloatingHeight = 680 });
         Add(new("queue", "재생목록", c => new FlyleafQueuePanel { Context = c })
-        { HandlesScrolling = true, MinimumWidth = 300, PreferredWidth = 360, PreferredFloatingHeight = 680, DefaultMode = FlyleafPanelMode.Docked });
+        { HandlesScrolling = true, MinimumWidth = 300, PreferredWidth = 380, PreferredFloatingHeight = 680,
+          // Su: 영상 크기를 줄이지 않도록 영상 위에 띄우기만 (고정 모드 없음)
+          DefaultMode = FlyleafPanelMode.Overlay, AllowedModes = FlyleafPanelModes.Overlay | FlyleafPanelModes.Floating });
         Add(new("settings", "설정", c =>
         {
             var settings = new FlyleafSettingsPanel { Context = c };

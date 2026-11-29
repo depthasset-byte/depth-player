@@ -228,6 +228,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         FactoryEngine = CreateDefaultEngineConfig();
+        Flyleaf.Controls.WPF.FlyleafAlbums.StorePath = Path.Combine(SettingsDirectory, "SuPlayer.Albums.json"); // Su: 앨범 저장 위치
         store = new(SettingsDirectory);
         store.LoadBeforeEngine(CreateDefaultEngineConfig);
         UseTransparentWindows = Config.Startup.AllowTransparency;

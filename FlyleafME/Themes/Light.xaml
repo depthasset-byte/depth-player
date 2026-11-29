@@ -12,6 +12,8 @@
     <SolidColorBrush x:Key="FlyleafME.AccentIconBrush" Color="#0E6E7A"/>
 
     <SolidColorBrush x:Key="FlyleafME.RaisedSurfaceBrush" Color="#F2F7F9"/>
+    <!-- 영상 위에 뜨는 패널(재생목록 등) 배경: 반투명 -->
+    <SolidColorBrush x:Key="FlyleafME.PanelOverlayBrush" Color="#B3FFFFFF"/>
     <SolidColorBrush x:Key="FlyleafME.HoverBrush" Color="#E0EBF0"/>
     <SolidColorBrush x:Key="FlyleafME.AccentHoverBrush" Color="#1995A5"/>
     <SolidColorBrush x:Key="FlyleafME.OnAccentBrush" Color="#071114"/>
