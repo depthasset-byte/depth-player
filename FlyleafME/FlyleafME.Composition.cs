@@ -141,6 +141,7 @@ public partial class FlyleafME
                     view.IsFullScreen ? AttachedDragMoveOptions.None : view.AttachedDragMove);
                 if (view.leftDock.Content is FlyleafPanel { PinnedInFullscreen: false } ||
                     view.rightDock.Content is FlyleafPanel { PinnedInFullscreen: false }) view.UpdateDockLayout();
+                view.UpdateSuOverlayPanelMargin(); // Su: 전체 화면이면 재생목록을 위아래 끝까지
                 view.Player?.Activity.RefreshFullActive();
                 view.FullScreenChanged?.Invoke(view, EventArgs.Empty);
                 view.ShowOSD(view.IsFullScreen ? "전체 화면" : "창 모드");

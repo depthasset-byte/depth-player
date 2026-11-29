@@ -109,6 +109,10 @@ public sealed class FlyleafPanel : Border
         Child = layout;
         RefreshPresentation();
         Unloaded += (_, _) => { if (placementMenu != null) placementMenu.IsOpen = false; placementMenu = null; };
+        // Su: 투명도 막대를 움직이면 바로 반영
+        EventHandler opacityChanged = (_, _) => ApplySuBackground();
+        Loaded += (_, _) => { FlyleafPanelOverlay.Changed += opacityChanged; ApplySuBackground(); };
+        Unloaded += (_, _) => FlyleafPanelOverlay.Changed -= opacityChanged;
         IsKeyboardFocusWithinChanged += (_, _) => OwnerElement?.UpdateHostKeyBindings();
         // Do not mark character KeyDown events handled: WPF needs them unhandled
         // to generate TextInput. Host shortcuts are disabled by the focus scope above.
@@ -125,11 +129,28 @@ public sealed class FlyleafPanel : Border
         };
     }
 
+    int SideCount() => (Definition.AllowedSides.HasFlag(FlyleafPanelSides.Left) ? 1 : 0) + (Definition.AllowedSides.HasFlag(FlyleafPanelSides.Right) ? 1 : 0);
+
+    bool IsSuOverlay => Mode == FlyleafPanelMode.Overlay && !Definition.FillOverlayArea;
+
+    internal void ApplySuBackground()
+    {
+        if (!IsSuOverlay) { SetResourceReference(BackgroundProperty, "FlyleafME.SurfaceBrush"); return; }
+        var color = (TryFindResource("FlyleafME.SurfaceBrush") as System.Windows.Media.SolidColorBrush)?.Color ?? System.Windows.Media.Colors.Black;
+        var brush = new System.Windows.Media.SolidColorBrush(color) { Opacity = FlyleafPanelOverlay.BackgroundOpacity };
+        brush.Freeze();
+        Background = brush;
+    }
+
     internal void RefreshPresentation()
     {
-        // Su플레이어: 영상 위에 뜨는 패널은 반투명 배경으로 영상이 비쳐 보이게
-        SetResourceReference(BackgroundProperty, Mode == FlyleafPanelMode.Overlay && !Definition.FillOverlayArea
-            ? "FlyleafME.PanelOverlayBrush" : "FlyleafME.SurfaceBrush");
+        // Su플레이어: 영상 위에 뜨는 패널은 반투명 배경(불투명도는 재생목록의 막대로 조절)
+        ApplySuBackground();
+        // 고를 수 있는 위치가 하나뿐이면 위치 버튼은 숨김
+        int choices = (Definition.AllowedModes.HasFlag(FlyleafPanelModes.Overlay) ? SideCount() : 0)
+            + (Definition.AllowedModes.HasFlag(FlyleafPanelModes.Docked) ? SideCount() : 0)
+            + (Definition.AllowedModes.HasFlag(FlyleafPanelModes.Floating) ? 1 : 0);
+        placementButton.Visibility = choices <= 1 ? Visibility.Collapsed : Visibility.Visible;
         placementButton.Content = (Mode == FlyleafPanelMode.Overlay && Definition.FillOverlayArea ? "플레이어 영역" : Mode switch { FlyleafPanelMode.Overlay => "오버레이", FlyleafPanelMode.Docked => "고정", FlyleafPanelMode.Floating => "떠 있음", _ => Mode.ToString() }) + " ▾";
         fullscreenPin.Visibility = Mode == FlyleafPanelMode.Docked ? Visibility.Visible : Visibility.Collapsed;
         fullscreenPin.IsChecked = PinnedInFullscreen;

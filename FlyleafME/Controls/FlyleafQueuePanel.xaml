@@ -81,7 +81,7 @@
             </Grid></Grid>
         </DataTemplate>    </UserControl.Resources>
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <!-- Su플레이어: 앨범 탭 (팟플레이어식 재생목록 탭) -->
         <DockPanel Grid.Row="0" Margin="0,0,0,4">
             <Button x:Name="AddAlbumButton" DockPanel.Dock="Right" Content="&#xE710;" ToolTip="앨범 추가" Click="AddAlbum_Click" VerticalAlignment="Top">
@@ -183,6 +183,18 @@
                        ToolTip="{Binding Context.MediaElement.PlaylistStatus, RelativeSource={RelativeSource AncestorType=local:FlyleafQueuePanel}}"/>
             <TextBlock x:Name="SearchCount" Grid.Column="1" Margin="8,0,3,0" Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}"/>
         </Grid>
-        <TextBlock Grid.Row="5" Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}" Margin="3,4,0,0"/>
+        <!-- Su플레이어: 재생목록 배경 투명도 -->
+        <DockPanel Grid.Row="5" Margin="3,6,0,0" ToolTip="재생목록 배경 투명도 (왼쪽 = 투명, 오른쪽 = 불투명)">
+            <TextBlock DockPanel.Dock="Left" Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
+                       Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}"/>
+            <TextBlock DockPanel.Dock="Left" Text="배경" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"
+                       Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}"/>
+            <TextBlock x:Name="OpacityText" DockPanel.Dock="Right" FontSize="11" MinWidth="34" TextAlignment="Right" VerticalAlignment="Center" Margin="6,0,3,0"
+                       Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}"/>
+            <Slider x:Name="OpacitySlider" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="5"
+                    VerticalAlignment="Center" AutomationProperties.Name="재생목록 배경 투명도" Height="22" Style="{StaticResource FlyleafME.PlaybackVolumeStyle}"
+                    ValueChanged="OpacitySlider_ValueChanged" PreviewMouseLeftButtonUp="OpacitySlider_Committed"/>
+        </DockPanel>
+        <TextBlock Grid.Row="6" Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource FlyleafME.SecondaryTextBrush}" Margin="3,4,0,0"/>
     </Grid>
 </UserControl>

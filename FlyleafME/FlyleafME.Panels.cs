@@ -62,9 +62,9 @@ public partial class FlyleafME
                 UpdateFullAreaPanelBounds();
             else
             {
-                panel.Width = Math.Min(panel.PreferredWidth, Math.Max(180, Host.ActualWidth - 24));
-                panel.Margin = new Thickness(12, 32, 12, 72); // Su: 얇은 제목줄·한 줄 재생바에 맞춤
+                panel.Width = Math.Min(panel.Definition.PreferredWidth, Math.Max(180, Host.ActualWidth - 24));
                 panel.HorizontalAlignment = side == FlyleafPanelSide.Left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                SetSuOverlayPanelMargin(panel);
             }
             overlayPanels.Children.Add(panel);
             panel.ActivityHold = FlyleafPopupActivity.Hold(Player);
@@ -135,6 +135,23 @@ public partial class FlyleafME
     }
 
     public void ClosePanel(FlyleafPanel panel) => ClosePanelCore(panel, true);
+
+    /// <summary>Su플레이어: 영상 위에 떠 있는 패널(재생목록 등)이 열려 있는지</summary>
+    public bool HasOverlayPanel => overlayPanel != null;
+
+    // Su플레이어: 오버레이 패널은 화면 가장자리에 딱 붙임. 창 모드는 제목줄·재생바를 피하고, 전체 화면은 위아래 끝까지.
+    void SetSuOverlayPanelMargin(FlyleafPanel panel)
+    {
+        double top = IsFullScreen ? 0 : (overlayHeader.Content != null ? Math.Max(overlayHeader.ActualHeight, 24) : 0);
+        double bottom = IsFullScreen ? 0 : 64;
+        panel.Margin = new Thickness(0, top, 0, bottom);
+        panel.BorderThickness = panel.Side == FlyleafPanelSide.Left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+    }
+
+    internal void UpdateSuOverlayPanelMargin()
+    {
+        if (overlayPanel is { Definition.FillOverlayArea: false } panel) SetSuOverlayPanelMargin(panel);
+    }
 
     void UpdateFullAreaPanelBounds()
     {
@@ -219,6 +236,7 @@ public partial class FlyleafME
         rightSplitter.Visibility = rightVisible ? Visibility.Visible : Visibility.Collapsed;
         PlaceHeader();
         UpdateDockLimits();
+        if (osdBarsObserved) UpdateOSDMargin(); // Su: 재생목록을 열고 닫을 때 알림 위치도 맞춤
         if (!viewportNotificationQueued)
         {
             viewportNotificationQueued = true;
@@ -266,6 +284,6 @@ public partial class FlyleafME
     void RefreshPanelThemes()
     {
         // The floating window merges this element's resources, preserving per-player appearance.
-        foreach (var panel in panels.Values) panel.InvalidateVisual();
+        foreach (var panel in panels.Values) { panel.ApplySuBackground(); panel.InvalidateVisual(); }
     }
 }

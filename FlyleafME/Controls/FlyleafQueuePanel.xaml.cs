@@ -31,7 +31,8 @@ public partial class FlyleafQueuePanel : UserControl
     {
         InitializeComponent(); Items.ItemsSource = rows;
         SearchBox.TextChanged += Search_TextChanged;
-        Loaded += (_, _) => Attach(); Unloaded += (_, _) => Detach();
+        Loaded += (_, _) => { Attach(); InitializeOpacitySlider(); };
+        Unloaded += (_, _) => { Detach(); FlyleafPanelOverlay.Save(); };
     }
     void Attach()
     {
@@ -258,6 +259,26 @@ public partial class FlyleafQueuePanel : UserControl
         if (target) collapsedFolders.Remove(folder.FullPath); else collapsedFolders.Add(folder.FullPath);
         RefreshRows();
     }
+    #endregion
+
+    #region Su플레이어 배경 투명도 막대
+    bool opacityLoading;
+    void InitializeOpacitySlider()
+    {
+        opacityLoading = true;
+        OpacitySlider.Value = Math.Round(FlyleafPanelOverlay.BackgroundOpacity * 100);
+        opacityLoading = false;
+        OpacityText.Text = $"{OpacitySlider.Value:0}%";
+    }
+
+    void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (OpacityText == null) return;
+        OpacityText.Text = $"{e.NewValue:0}%";
+        if (!opacityLoading) FlyleafPanelOverlay.BackgroundOpacity = e.NewValue / 100;
+    }
+
+    void OpacitySlider_Committed(object sender, RoutedEventArgs e) => FlyleafPanelOverlay.Save();
     #endregion
 
     #region Su플레이어 앨범 (팟플레이어식 재생목록 탭)

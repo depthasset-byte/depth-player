@@ -63,9 +63,12 @@ public partial class MainWindow
         UpdateHeaderVisibility();
     }
 
+    // 재생목록 패널이 열려 있으면 패널이 활동 상태를 붙잡고 있으므로, 그때는 붙잡기를 무시하고 가장자리 위치만 봅니다.
+    bool HeldByMenu => FlyleafPopupActivity.IsHeld(Player) && !MediaElement.HasOverlayPanel;
+
     bool SuHeaderVisibleInFullscreen()
-        => edgeTop || HeaderBar.IsMouseOver || (headerVisible && FlyleafPopupActivity.IsHeld(Player));
+        => edgeTop || HeaderBar.IsMouseOver || (headerVisible && HeldByMenu);
 
     bool SuPlaybackBarVisibleInFullscreen()
-        => edgeBottom || PlaybackBar.IsMouseOver || (playbackBarVisible && FlyleafPopupActivity.IsHeld(Player));
+        => edgeBottom || PlaybackBar.IsMouseOver || (playbackBarVisible && HeldByMenu);
 }

@@ -106,7 +106,10 @@ public partial class FlyleafME
         bool header = IsOSDBarVisible(osdHeader), bar = IsOSDBarVisible(osdPlaybackBar);
         bool changed = osdBarVisible != bar;
         osdHeaderVisible = header; osdBarVisible = bar;
-        var insets = new Thickness(12, (header ? overlayHeader.ActualHeight : 0) + 12, 12, (bar ? osdPlaybackBar!.ActualHeight : 0) + 12);
+        // Su: 오른쪽에 붙은 재생목록이 열려 있으면 알림(OSD)이 그 왼쪽에 뜨도록
+        double panelRight = overlayPanel is { Definition.FillOverlayArea: false, Side: FlyleafPanelSide.Right } open
+            ? (double.IsNaN(open.Width) ? open.ActualWidth : open.Width) : 0;
+        var insets = new Thickness(12, (header ? overlayHeader.ActualHeight : 0) + 12, 12 + panelRight, (bar ? osdPlaybackBar!.ActualHeight : 0) + 12);
         playbackDisplay.SetInsets(insets);
         debugOverlay.Margin = insets;
         UpdateSubtitleBarObservation();
