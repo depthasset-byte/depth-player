@@ -114,7 +114,7 @@
                         <Path Style="{StaticResource QueueMenuChevron}"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="RemoveSelection" Content="&#xE74D;" ToolTip="선택 항목 제거 (Delete)" IsEnabled="False" Style="{StaticResource QueueIcon}" Click="Remove_Click"/>
+                <Button x:Name="RemoveSelection" Content="&#xE74D;" ToolTip="선택 파일 삭제 (Delete)" IsEnabled="False" Style="{StaticResource QueueIcon}" Click="Remove_Click"/>
                 <Border x:Name="ToolbarDivider" Width="1" Height="18" Margin="4,0,6,0" VerticalAlignment="Center"
                         Background="{DynamicResource FlyleafME.BorderBrush}" SnapsToDevicePixels="True"/>
             </StackPanel>

@@ -245,6 +245,7 @@ public partial class MainWindow : Window
         focusOverlay = MediaElement.Host.Overlay;
         if (focusSurface != null) focusSurface.Activated += PlayerWindow_Activated;
         if (focusOverlay != null) focusOverlay.Activated += PlayerWindow_Activated;
+        InitializeSuAudioOutput(); // 제목줄에 스피커/헤드셋 표시
         suGestures = SuMouseGestures.Attach(MediaElement); // 팟플레이어식 마우스 동작 + 끌어서 이동
         suGestures.SeekDragChanged += () =>
         {

@@ -1,0 +1,55 @@
+using System.IO;
+using System.Runtime.InteropServices;
+
+namespace Flyleaf.Controls.WPF;
+
+/// <summary>Su플레이어: 미디어 파일을 휴지통으로 보내는 도우미 (Del 키·재생목록 삭제 공용)</summary>
+public static class FlyleafFileDelete
+{
+    /// <summary>내 컴퓨터에 있는 실제 파일인지 (주소·디스크 폴더 등은 제외)</summary>
+    public static bool IsLocalFile(string? input)
+        => !string.IsNullOrWhiteSpace(input) && !input.Contains("://", StringComparison.Ordinal) && Path.IsPathFullyQualified(input) && File.Exists(input);
+
+    /// <summary>재생기가 파일을 놓을 때까지 잠깐씩 기다리며 휴지통으로 보냄. 실패하면 오류 문구, 성공하면 null.</summary>
+    public static async Task<string?> SendToRecycleBinAsync(string path, int attempts = 25)
+    {
+        string? error = null;
+        for (int attempt = 0; attempt < attempts; attempt++)
+        {
+            error = SendToRecycleBin(path);
+            if (error == null || !File.Exists(path)) return null;
+            await Task.Delay(200);
+        }
+        return error;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct ShFileOperation
+    {
+        public IntPtr hwnd;
+        public uint wFunc;
+        public string pFrom;
+        public string? pTo;
+        public ushort fFlags;
+        [MarshalAs(UnmanagedType.Bool)] public bool fAnyOperationsAborted;
+        public IntPtr hNameMappings;
+        public string? lpszProgressTitle;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHFileOperation(ref ShFileOperation operation);
+
+    public static string? SendToRecycleBin(string path)
+    {
+        const uint FO_DELETE = 3;
+        const ushort FOF_SILENT = 0x4, FOF_NOCONFIRMATION = 0x10, FOF_ALLOWUNDO = 0x40, FOF_NOERRORUI = 0x400;
+        var operation = new ShFileOperation
+        {
+            wFunc = FO_DELETE,
+            pFrom = path + "\0\0",
+            fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
+        };
+        int result = SHFileOperation(ref operation);
+        if (result != 0) return $"오류 코드 0x{result:X} (다른 프로그램이 파일을 쓰고 있을 수 있습니다)";
+        return operation.fAnyOperationsAborted ? "삭제가 취소되었습니다" : null;
+    }
+}
