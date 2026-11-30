@@ -21,6 +21,7 @@ public partial class MainWindow
 
     bool suAllowClose;
     ResumeState? suPendingResume;
+    bool suLaunchInput;
 
     static string ResumePath => Path.Combine(App.Instance.SettingsDirectory, "SuPlayer.Resume.json");
 
@@ -57,7 +58,7 @@ public partial class MainWindow
     void StartSuSession()
     {
         var queue = MediaElement.Queue;
-        if (queue.Sources.Count > 0 || Player.CanPlay) return; // 파일을 열면서 실행한 경우는 그 파일 우선
+        if (suLaunchInput || queue.Sources.Count > 0 || Player.CanPlay) return; // 파일을 열면서 실행한 경우는 그 파일 우선
 
         var albums = MediaElement.Albums;
         if (albums.Albums.Count > 0) albums.Select(albums.Albums[0]);

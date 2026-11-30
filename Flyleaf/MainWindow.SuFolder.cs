@@ -47,9 +47,8 @@ public partial class MainWindow
     /// <summary>파일을 열면 재생목록은 항상 보이게</summary>
     void ShowSuPlaylist()
     {
-        if (playlistDisposed || !MediaElement.IsLoaded || MediaElement.HasOverlayPanel) return;
-        try { MediaElement.ShowPanel("queue"); }
-        catch (InvalidOperationException) { }
+        if (playlistDisposed) return;
+        MediaElement.SuShowQueuePanel(TimeSpan.FromSeconds(4));
     }
 
     void MarkSuFolderPlaylist(string folder)
@@ -66,19 +65,35 @@ public partial class MainWindow
         if (folder == null) { await OpenQueueInputs([file]); return; }
         if (!await ConfirmPlaylistReplacement() || playlistDisposed) return;
 
-        string[] paths;
-        try { paths = await ScanSuFolder(folder, file); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { paths = []; }
-        if (playlistDisposed) return;
-        if (!paths.Contains(file, StringComparer.OrdinalIgnoreCase)) paths = [file, .. paths];
-
+        // 1) 폴더를 읽기 전에 그 파일부터 바로 열기 (예전 영상이 먼저 보이거나 늦게 열리지 않게)
+        var scan = ScanSuFolder(folder, file);
         MediaElement.Albums.ReturnToLive(); // Su: 앨범을 덮어쓰지 않게
-        MediaElement.Queue.ApplyEntries(paths.Select(path => new FlyleafQueueEntry { Input = path }));
+        var queue = MediaElement.Queue;
+        queue.ApplyEntries([new FlyleafQueueEntry { Input = file }]);
         MarkSuFolderPlaylist(folder);
-        var target = MediaElement.Queue.Sources.FirstOrDefault(source => string.Equals(source.Input, file, StringComparison.OrdinalIgnoreCase))
-            ?? MediaElement.Queue.Sources.FirstOrDefault();
-        if (target != null) MediaElement.Queue.Open(target, play: Player.Config.Playback.AutoPlay);
+        if (queue.Sources.FirstOrDefault() is { } first) queue.Open(first, play: Player.Config.Playback.AutoPlay);
         ShowSuPlaylist();
+
+        // 2) 폴더 목록은 뒤에서 읽고, 다 읽히면 재생은 그대로 두고 목록만 폴더 전체로 바꿈 (그동안 다른 파일도 바로 열 수 있게)
+        _ = FinishSuFolderAsync(folder, file, scan);
+    }
+
+    async Task FinishSuFolderAsync(string folder, string file, Task<string[]> scan)
+    {
+        try
+        {
+            var paths = await scan;
+            var queue = MediaElement.Queue;
+            if (playlistDisposed || paths.Length <= 1) return;
+            if (!paths.Contains(file, StringComparer.OrdinalIgnoreCase)) paths = [file, .. paths];
+            for (int i = 0; i < 100 && queue.IsOpening && !playlistDisposed; i++) await Task.Delay(50); // 여는 중이면 끝날 때까지 (최대 5초)
+            // 그새 다른 걸 열었거나 작업 중이면 그대로 둠
+            if (playlistDisposed || playlistOperation || suFolder != folder || queue.Sources.Count != 1 ||
+                !string.Equals(queue.Sources[0].Input, file, StringComparison.OrdinalIgnoreCase)) return;
+            queue.ReplaceEntries(paths.Select(path => new FlyleafQueueEntry { Input = path }));
+            MarkSuFolderPlaylist(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { }
     }
 
     async void GoToParentFolder()

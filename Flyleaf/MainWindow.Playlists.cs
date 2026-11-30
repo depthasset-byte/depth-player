@@ -175,6 +175,7 @@ public partial class MainWindow
 
     internal async Task OpenLaunchInputsAsync(string[] inputs)
     {
+        suLaunchInput = inputs.Length > 0; // Su: 파일을 열며 켰으면 '이어 보기'로 예전 영상을 먼저 열지 않음
         await WaitForPlaylistIdleAsync();
         if (playlistDisposed) return;
         if (inputs.Length == 1 && Utils.ExtensionsSubtitles.Contains(Utils.GetUrlExtention(inputs[0])))

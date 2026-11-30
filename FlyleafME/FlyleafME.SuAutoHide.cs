@@ -14,6 +14,26 @@ public partial class FlyleafME
     DispatcherTimer? suAutoHideTimer;
     bool suAutoHideSubscribed, suPanelRevealed = true;
     FlyleafPanel? suAutoHidePanel;
+    DateTime suForceRevealUntil;
+
+    /// <summary>
+    /// Su플레이어: 재생목록을 꼭 보이게 함. 닫혀 있으면 열고, 자동 숨김 중이면 잠시(reveal 동안) 드러냄.
+    /// 창이 아직 준비되지 않았으면 준비된 뒤에 다시 시도.
+    /// </summary>
+    public void SuShowQueuePanel(TimeSpan reveal)
+    {
+        if (disposed) return;
+        if (!IsLoaded) { Loaded += OnLoadedShow; return; }
+        void OnLoadedShow(object? s, RoutedEventArgs e) { Loaded -= OnLoadedShow; SuShowQueuePanel(reveal); }
+
+        if (!(panels.TryGetValue("queue", out var queuePanel) && queuePanel.IsOpen))
+        {
+            try { ShowPanel("queue"); }
+            catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException) { return; }
+        }
+        suForceRevealUntil = DateTime.UtcNow + reveal;
+        UpdateSuAutoHide();
+    }
 
     void UpdateSuAutoHide()
     {
@@ -44,6 +64,8 @@ public partial class FlyleafME
     void SuAutoHideTick()
     {
         if (disposed || suAutoHidePanel is not { IsOpen: true } panel || !FlyleafPanelOverlay.AutoHide) { suAutoHideTimer?.Stop(); return; }
+        // 방금 파일을 열었으면 잠시 동안은 자동 숨김이어도 보여 줌
+        if (DateTime.UtcNow < suForceRevealUntil) { RevealSuPanel(panel, true); return; }
         // 검색창에 입력 중이거나 메뉴가 열려 있으면 그대로 보여 줌
         if (panel.Editor is FlyleafQueuePanel { IsSearchFocused: true } || panel.Editor.ContextMenu?.IsOpen == true) { RevealSuPanel(panel, true); return; }
         // 영상을 끌어 이동하는 중(왼쪽 버튼 누른 채)에는 숨겨진 재생목록을 새로 띄우지 않음
