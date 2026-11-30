@@ -55,10 +55,10 @@ internal sealed class SuMouseGestures
             window.PreviewMouseMove += gestures.Move;
             window.LostMouseCapture += gestures.LostCapture;
             window.PreviewMouseRightButtonUp += gestures.RightUp;
-            window.PreviewMouseDown += gestures.XDown;
-            window.PreviewMouseUp += gestures.XUp;
             window.MouseWheel += gestures.Wheel; // 자식 컨트롤(볼륨 등)이 처리한 휠은 오지 않음
         }
+        // 옆 버튼은 어느 Su플레이어 창에서 눌러도(메인 창·패널 포함) 받도록 스레드 메시지 단계에서 처리
+        System.Windows.Interop.ComponentDispatcher.ThreadPreprocessMessage += gestures.SideButtons;
         return gestures;
     }
 
@@ -220,18 +220,32 @@ internal sealed class SuMouseGestures
         }, DispatcherPriority.Input);
     }
 
-    // 마우스 옆 버튼: 뒤로가기(XButton1) = 다음 영상, 앞으로가기(XButton2) = 이전 영상
-    void XDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton is not (MouseButton.XButton1 or MouseButton.XButton2)) return;
-        e.Handled = true;
-        if (Player is not { } player) return;
-        if (e.ChangedButton == MouseButton.XButton1) player.OpenNextItem(); else player.OpenPrevItem();
-    }
+    // 마우스 옆 버튼: 뒤로가기 = 다음 영상, 앞으로가기 = 이전 영상
+    // 마우스 버튼(WM_XBUTTON*)으로 오든, 드라이버가 '브라우저 뒤로/앞으로' 키(VK_BROWSER_*)로 보내든 같이 처리합니다.
+    const int WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105,
+              WM_XBUTTONDOWN = 0x020B, WM_XBUTTONUP = 0x020C, WM_XBUTTONDBLCLK = 0x020D,
+              VK_BROWSER_BACK = 0xA6, VK_BROWSER_FORWARD = 0xA7, XBUTTON1 = 1, XBUTTON2 = 2;
 
-    void XUp(object sender, MouseButtonEventArgs e)
+    void SideButtons(ref System.Windows.Interop.MSG msg, ref bool handled)
     {
-        if (e.ChangedButton is MouseButton.XButton1 or MouseButton.XButton2) e.Handled = true;
+        bool? back = null; bool press = false;
+        switch (msg.message)
+        {
+            case WM_XBUTTONDOWN or WM_XBUTTONDBLCLK or WM_XBUTTONUP:
+                int xb = (int)(((long)msg.wParam >> 16) & 0xFFFF);
+                if (xb == XBUTTON1) back = true; else if (xb == XBUTTON2) back = false;
+                press = msg.message != WM_XBUTTONUP;
+                break;
+            case WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP:
+                int vk = (int)(long)msg.wParam;
+                if (vk == VK_BROWSER_BACK) back = true; else if (vk == VK_BROWSER_FORWARD) back = false;
+                press = msg.message is WM_KEYDOWN or WM_SYSKEYDOWN && (((long)msg.lParam >> 30) & 1) == 0; // 꾹 누를 때 반복은 무시
+                break;
+        }
+        if (back is not { } isBack) return;
+        handled = true; // 떼는 메시지도 먹어서 WM_APPCOMMAND로 한 번 더 오지 않게
+        if (!press || Player is not { } player) return;
+        if (isBack) player.OpenNextItem(); else player.OpenPrevItem();
     }
 
     void Wheel(object sender, MouseWheelEventArgs e)
