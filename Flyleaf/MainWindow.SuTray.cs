@@ -19,8 +19,9 @@ public partial class MainWindow
     {
         if (!App.Instance.HasTray || playlistDisposed) return false;
         if (suHiddenToTray) return true;
-        suResumeOnShow = Player.IsPlaying;
-        if (suResumeOnShow) Player.Pause();
+        // 여는 중(곧 재생될 상태)이어도 다시 열 때 이어서 재생하도록
+        suResumeOnShow = Player.IsPlaying || Player.Status == FlyleafLib.MediaPlayer.Status.Opening;
+        Player.Pause();
         suStateBeforeTray = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
         suHiddenToTray = true;
         Hide();
@@ -36,6 +37,24 @@ public partial class MainWindow
         WindowState = suStateBeforeTray;
         if (suResumeOnShow && Player.CanPlay) Player.Play();
         suResumeOnShow = false;
+    }
+
+    /// <summary>
+    /// 트레이로 숨긴 뒤에 재생이 시작되는 경우(숨길 때 영상을 여는 중이었음, 이어 보기, 다음 영상 자동 재생 등)에도
+    /// 소리가 나지 않게 바로 일시정지합니다. 다시 열면 이어서 재생합니다.
+    /// </summary>
+    void InitializeSuTrayPause()
+    {
+        Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(Player.Status) || !suHiddenToTray || Player.Status != FlyleafLib.MediaPlayer.Status.Playing) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (!suHiddenToTray || !Player.IsPlaying) return;
+                suResumeOnShow = true;
+                Player.Pause();
+            });
+        };
     }
 
     void InitializeSuBarDrag()

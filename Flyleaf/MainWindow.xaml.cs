@@ -265,6 +265,8 @@ public partial class MainWindow : Window
         };
         RestoreStartupPanels();
         if (!MediaElement.HasOverlayPanel) MediaElement.ShowPanel("queue"); // Su: 재생목록은 항상 켜 둠
+        Player.Audio.Mute = true; // Su: 켤 때는 항상 무음으로 시작
+        InitializeSuTrayPause(); // Su: 트레이로 숨어 있는 동안에는 재생하지 않음
         StartSuSession(); // Su: 첫 번째 앨범 + 지난번 보던 곳부터 이어 보기        panelLayoutBaseline = ReadPanelLayout();
         // The native surface/overlay now exist; startup focus can still belong
         // to the owner, which does not receive the host's playback key handlers.
