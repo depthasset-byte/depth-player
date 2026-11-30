@@ -15,7 +15,7 @@ namespace Flyleaf;
 /// 팟플레이어에서 쓰던 마우스 동작을 Su플레이어 영상 영역에 붙입니다.
 /// 왼쪽 클릭 = 재생/일시정지, 왼쪽 더블클릭 = 전체 화면(호스트 기본 동작),
 /// 휠 위/아래 = 앞으로/뒤로 이동, 오른쪽 더블클릭 = 재생목록 열기/닫기,
-/// 마우스 뒤로가기 버튼 = 다음 영상, 앞으로가기 버튼 = 이전 영상.
+/// 마우스 뒤로가기 버튼 = 이전 영상, 앞으로가기 버튼 = 다음 영상.
 /// </summary>
 internal sealed class SuMouseGestures
 {
@@ -220,7 +220,7 @@ internal sealed class SuMouseGestures
         }, DispatcherPriority.Input);
     }
 
-    // 마우스 옆 버튼: 뒤로가기 = 다음 영상, 앞으로가기 = 이전 영상
+    // 마우스 옆 버튼: 뒤로가기 = 이전 영상, 앞으로가기 = 다음 영상
     // 마우스 버튼(WM_XBUTTON*)으로 오든, 드라이버가 '브라우저 뒤로/앞으로' 키(VK_BROWSER_*)로 보내든 같이 처리합니다.
     const int WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105,
               WM_XBUTTONDOWN = 0x020B, WM_XBUTTONUP = 0x020C, WM_XBUTTONDBLCLK = 0x020D,
@@ -247,7 +247,7 @@ internal sealed class SuMouseGestures
         if (!press) return;
         // Su플레이어 재생목록(Queue)을 따라 이동 — 재생바의 이전/다음 버튼과 같은 동작
         var queue = view.Queue;
-        if (isBack) { if (queue.CanNext) queue.Next(); else if (Player?.Playlist.NextItem is { } item) Player.OpenAsync(item); }
+        if (!isBack) { if (queue.CanNext) queue.Next(); else if (Player?.Playlist.NextItem is { } item) Player.OpenAsync(item); }
         else        { if (queue.CanPrevious) queue.Previous(); else if (Player?.Playlist.PrevItem is { } item) Player.OpenAsync(item); }
     }
 
