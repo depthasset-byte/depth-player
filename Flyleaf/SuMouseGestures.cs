@@ -14,7 +14,8 @@ namespace Flyleaf;
 /// <summary>
 /// 팟플레이어에서 쓰던 마우스 동작을 Su플레이어 영상 영역에 붙입니다.
 /// 왼쪽 클릭 = 재생/일시정지, 왼쪽 더블클릭 = 전체 화면(호스트 기본 동작),
-/// 휠 위/아래 = 앞으로/뒤로 이동, 오른쪽 더블클릭 = 재생목록 열기/닫기.
+/// 휠 위/아래 = 앞으로/뒤로 이동, 오른쪽 더블클릭 = 재생목록 열기/닫기,
+/// 마우스 뒤로가기 버튼 = 다음 영상, 앞으로가기 버튼 = 이전 영상.
 /// </summary>
 internal sealed class SuMouseGestures
 {
@@ -54,6 +55,8 @@ internal sealed class SuMouseGestures
             window.PreviewMouseMove += gestures.Move;
             window.LostMouseCapture += gestures.LostCapture;
             window.PreviewMouseRightButtonUp += gestures.RightUp;
+            window.PreviewMouseDown += gestures.XDown;
+            window.PreviewMouseUp += gestures.XUp;
             window.MouseWheel += gestures.Wheel; // 자식 컨트롤(볼륨 등)이 처리한 휠은 오지 않음
         }
         return gestures;
@@ -215,6 +218,20 @@ internal sealed class SuMouseGestures
                 if (w.IsLoaded && w.ContextMenu is { IsOpen: true } menu) menu.IsOpen = false;
             view.TogglePanel("queue");
         }, DispatcherPriority.Input);
+    }
+
+    // 마우스 옆 버튼: 뒤로가기(XButton1) = 다음 영상, 앞으로가기(XButton2) = 이전 영상
+    void XDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton is not (MouseButton.XButton1 or MouseButton.XButton2)) return;
+        e.Handled = true;
+        if (Player is not { } player) return;
+        if (e.ChangedButton == MouseButton.XButton1) player.OpenNextItem(); else player.OpenPrevItem();
+    }
+
+    void XUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton is MouseButton.XButton1 or MouseButton.XButton2) e.Handled = true;
     }
 
     void Wheel(object sender, MouseWheelEventArgs e)
