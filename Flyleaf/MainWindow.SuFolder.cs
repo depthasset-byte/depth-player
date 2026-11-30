@@ -44,6 +44,14 @@ public partial class MainWindow
         return scans.TryGetValue(folder, out var result) ? result.Paths : [];
     }
 
+    /// <summary>파일을 열면 재생목록은 항상 보이게</summary>
+    void ShowSuPlaylist()
+    {
+        if (playlistDisposed || !MediaElement.IsLoaded || MediaElement.HasOverlayPanel) return;
+        try { MediaElement.ShowPanel("queue"); }
+        catch (InvalidOperationException) { }
+    }
+
     void MarkSuFolderPlaylist(string folder)
     {
         suFolder = folder;
@@ -70,6 +78,7 @@ public partial class MainWindow
         var target = MediaElement.Queue.Sources.FirstOrDefault(source => string.Equals(source.Input, file, StringComparison.OrdinalIgnoreCase))
             ?? MediaElement.Queue.Sources.FirstOrDefault();
         if (target != null) MediaElement.Queue.Open(target, play: Player.Config.Playback.AutoPlay);
+        ShowSuPlaylist();
     }
 
     async void GoToParentFolder()

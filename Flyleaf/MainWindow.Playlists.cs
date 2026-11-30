@@ -461,6 +461,7 @@ public partial class MainWindow
         UpdatePlaylistStatus();
         if (MediaElement.Queue.Sources.FirstOrDefault() is { } first)
             MediaElement.Queue.Open(first, play: Player.Config.Playback.AutoPlay);
+        ShowSuPlaylist(); // Su: 파일을 열면 재생목록은 항상 보이게
     }
     async Task<bool> SavePlaylist(bool saveAs)
     {

@@ -23,7 +23,7 @@ public static class FlyleafPanelOverlay
         set { if (Current.AutoHide == value) return; Current.AutoHide = value; Changed?.Invoke(null, EventArgs.Empty); }
     }
 
-    public const double DefaultOpacity = 0.6, DefaultControlsOpacity = 0.7;
+    public const double DefaultOpacity = 0.05, DefaultControlsOpacity = 0.05; // Su: 기본은 거의 투명 (5%)
     static Stored? stored;
 
     public static event EventHandler? Changed;
