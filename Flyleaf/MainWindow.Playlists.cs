@@ -31,6 +31,7 @@ public partial class MainWindow
     static readonly FlyleafShortcutGesture CloseWindowShortcut = new(Key.W, Ctrl: true, IsKeyUp: true);
     static readonly FlyleafShortcutGesture PlaylistShortcut = new(Key.F6, IsKeyUp: true); // Su: 팟플레이어처럼 F6 = 재생목록
     static readonly FlyleafShortcutGesture DeleteFileShortcut = new(Key.Delete, IsKeyUp: true); // Su: 보던 파일 삭제
+    static readonly FlyleafShortcutGesture ParentFolderShortcut = new(Key.Back, IsKeyUp: true); // Su: 상위 폴더를 재생목록으로
 
     void OpenNewPlayerWindow()
     {
@@ -59,6 +60,10 @@ public partial class MainWindow
         EnsureWindowShortcut("app.closeWindow", CloseWindowShortcut);
         EnsureWindowShortcut("app.playlist", PlaylistShortcut);
         EnsureWindowShortcut("app.deleteFile", DeleteFileShortcut);
+        // Su: Backspace는 원래 역재생이었지만 상위 폴더 이동으로 씀 (처음 한 번만 바꾸고, 그 뒤 사용자가 바꾼 키는 그대로 둠)
+        if (!bindings.Any(binding => GetApplicationActionId(binding) == "app.parentFolder"))
+            bindings.RemoveAll(binding => binding.Action == KeyBindingAction.ToggleReversePlayback && binding.Key == Key.Back && !binding.Ctrl && !binding.Shift && !binding.Alt);
+        EnsureWindowShortcut("app.parentFolder", ParentFolderShortcut);
         foreach (var binding in bindings)
         {
             var actionId = GetApplicationActionId(binding);
@@ -73,6 +78,7 @@ public partial class MainWindow
                 "app.closeWindow" => ClosePlayerWindow,
                 "app.playlist" => () => MediaElement.TogglePanel("queue"),
                 "app.deleteFile" => DeleteCurrentFile,
+                "app.parentFolder" => GoToParentFolder,
                 _ => throw new InvalidOperationException($"Unknown application action '{actionId}'.")
             };
             binding.SetAction(command, binding.IsKeyUp);
@@ -97,7 +103,7 @@ public partial class MainWindow
     {
         KeyBindingAction.OpenFromFileDialog => "app.open",
         KeyBindingAction.OpenFromClipboard => "app.paste",
-        KeyBindingAction.Custom when binding.ActionName is "app.open" or "app.paste" or "app.newWindow" or "app.closeWindow" or "app.playlist" or "app.deleteFile" => binding.ActionName,
+        KeyBindingAction.Custom when binding.ActionName is "app.open" or "app.paste" or "app.newWindow" or "app.closeWindow" or "app.playlist" or "app.deleteFile" or "app.parentFolder" => binding.ActionName,
         _ => null
     };
 
@@ -179,7 +185,8 @@ public partial class MainWindow
         }
 
         var media = GetQueueMediaFiles(inputs);
-        if (media.Length > 0) await RunPlaylistOperation(() => OpenQueueInputs(media));
+        if (media is [var single] && IsSuLocalMediaFile(single)) await RunPlaylistOperation(() => OpenSuFolderOfFile(single)); // Su: 그 폴더가 재생목록
+        else if (media.Length > 0) await RunPlaylistOperation(() => OpenQueueInputs(media));
     }
 
     internal async Task<bool> CloseFromTrayAsync()

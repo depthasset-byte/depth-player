@@ -147,6 +147,7 @@ public partial class MainWindow : Window
         customKeybindingDefaults["app.closeWindow"] = CloseWindowShortcut;
         customKeybindingDefaults["app.playlist"] = PlaylistShortcut;
         customKeybindingDefaults["app.deleteFile"] = DeleteFileShortcut;
+        customKeybindingDefaults["app.parentFolder"] = ParentFolderShortcut;
         MediaElement.RegisterDefaultPanels(settings =>
         {
             settings.CustomKeybindingDefaults = customKeybindingDefaults;
@@ -891,7 +892,8 @@ public partial class MainWindow : Window
     async void MediaElement_OpenFilesRequested(object? sender, IReadOnlyList<string> files)
     {
         var inputs = GetQueueMediaFiles(files);
-        if (inputs.Length > 0) await RunPlaylistOperation(() => OpenQueueInputs(inputs));
+        if (inputs is [var single] && IsSuLocalMediaFile(single)) await RunPlaylistOperation(() => OpenSuFolderOfFile(single)); // Su: 그 폴더가 재생목록
+        else if (inputs.Length > 0) await RunPlaylistOperation(() => OpenQueueInputs(inputs));
     }
 
     static string[] GetQueueMediaFiles(IReadOnlyList<string> files) =>
@@ -919,7 +921,8 @@ public partial class MainWindow : Window
         var inputs = GetQueueMediaFiles(files);
         if (inputs.Length == 0) return;
         e.Handled = true;
-        await RunPlaylistOperation(() => OpenQueueInputs(inputs));
+        if (inputs is [var single] && IsSuLocalMediaFile(single)) await RunPlaylistOperation(() => OpenSuFolderOfFile(single)); // Su: 그 폴더가 재생목록
+        else await RunPlaylistOperation(() => OpenQueueInputs(inputs));
     }
     void MediaElement_MenuBuilding(object? sender, FlyleafMenuBuildingEventArgs e)
     {
