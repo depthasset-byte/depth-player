@@ -71,6 +71,28 @@ internal static class FileAssociations
         return Matches(progId, Handler) || Matches(executable, Environment.ProcessPath);
     }
 
+    /// <summary>
+    /// Su: 팟플레이어처럼 설치(첫 실행)만 하면 탐색기 오른쪽 클릭 '연결 프로그램' 목록에 Su플레이어가 뜨게 함.
+    /// 관리자 권한 없이 현재 사용자에만 등록하고, 기본 앱은 바꾸지 않음.
+    /// 이미 이 exe로 등록돼 있으면 아무것도 안 함. 다른 위치(업데이트로 폴더가 바뀜 등)면 같은 형식으로 새 위치에 다시 등록.
+    /// </summary>
+    internal static void EnsureOpenWith()
+    {
+        try
+        {
+            if (Environment.ProcessPath is not { } executable || Path.GetFileName(executable).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)) return;
+            using (var command = Registry.CurrentUser.OpenSubKey(OpenVerbKey + @"\command"))
+                if (string.Equals(command?.GetValue("") as string, OpenCommand(executable), StringComparison.OrdinalIgnoreCase)) return;
+            var selected = ReadRegistration();
+            if (selected.Count == 0)
+                foreach (var group in Groups.Where(group => group.Label is "영상" or "오디오"))
+                    selected.UnionWith(group.Extensions);
+            ApplyRegistration(Registry.CurrentUser, executable, selected);
+            SHChangeNotify(0x08000000, 0, 0, 0); // SHCNE_ASSOCCHANGED
+        }
+        catch { } // 레지스트리를 못 쓰는 환경이면 그냥 넘어감 (재생에는 영향 없음)
+    }
+
     internal static void Apply(IEnumerable<string> selected)
     {
         if (Environment.ProcessPath is not { } executable || Path.GetFileName(executable).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))

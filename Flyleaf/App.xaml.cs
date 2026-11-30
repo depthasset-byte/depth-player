@@ -249,6 +249,8 @@ public partial class App : Application
             return;
         }
 
+        Task.Run(FileAssociations.EnsureOpenWith); // Su: 오른쪽 클릭 '연결 프로그램' 목록에 자동 등록
+
         FactoryEngine = CreateDefaultEngineConfig();
         Flyleaf.Controls.WPF.FlyleafAlbums.StorePath = Path.Combine(SettingsDirectory, "SuPlayer.Albums.json"); // Su: 앨범 저장 위치
         store = new(SettingsDirectory);
