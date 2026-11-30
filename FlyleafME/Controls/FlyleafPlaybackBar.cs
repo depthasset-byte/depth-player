@@ -162,6 +162,8 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
     (double Width, bool Navigation, bool AutoNext, bool Live, bool Duration, bool Full, bool TimelineOnly, int CurrentTimeLength, int DurationLength,
         string? Video, string? Audio, string? Subtitles)? lastModernLayout;
     FrameworkElement? controlsRow, transportGroup, sourceGroup, utilityGroup, horizontalVolume;
+    double volumeFullWidth = double.NaN; // 템플릿에 정한 볼륨 바 원래 너비
+    const double VolumeMinWidth = 40;    // 좁을 때 볼륨 바를 이보다 더 줄이지 않음
     FrameworkElement? videoDetail, audioDetail, subtitleDetail, compactTimeline, compactCurrentTime, compactDuration;
     Border? surface;
     FrameworkElement? modernFrame, dynamicHandleBand;
@@ -513,6 +515,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         compactDuration = GetTemplateChild("PART_CompactDuration") as FrameworkElement;
         utilityGroup = GetTemplateChild("PART_UtilityGroup") as FrameworkElement;
         horizontalVolume = GetTemplateChild("PART_HorizontalVolume") as FrameworkElement;
+        volumeFullWidth = double.NaN;
         videoDetail = GetTemplateChild("PART_VideoDetail") as FrameworkElement;
         audioDetail = GetTemplateChild("PART_AudioDetail") as FrameworkElement;
         subtitleDetail = GetTemplateChild("PART_SubtitleDetail") as FrameworkElement;
@@ -810,8 +813,12 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
                 }
                 if (!Fits()) VisibilityOf(speedButton, Visibility.Collapsed);
             }
-            bool nextVolumeCompact = (modernLayout && volumePopup?.IsOpen == true) || !Fits();
-            if (nextVolumeCompact) VisibilityOf(horizontalVolume, Visibility.Collapsed);
+            // Su플레이어: 볼륨 바는 마지막까지 보이게 — 좁으면 시간·버튼을 먼저 숨기고, 그래도 모자라면 볼륨 바를 줄임(숨기지 않음)
+            if (horizontalVolume != null)
+            {
+                if (double.IsNaN(volumeFullWidth)) volumeFullWidth = horizontalVolume.Width;
+                horizontalVolume.Width = volumeFullWidth;
+            }
             if (singleRow && !Fits())
             {
                 VisibilityOf(compactCurrentTime, Visibility.Collapsed);
@@ -822,6 +829,11 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
                 if (Fits()) break;
                 VisibilityOf(action, Visibility.Collapsed);
             }
+            if (horizontalVolume != null && !double.IsNaN(volumeFullWidth))
+                for (double w = volumeFullWidth - 8; w >= VolumeMinWidth && !Fits(); w -= 8)
+                    horizontalVolume.Width = w;
+            bool nextVolumeCompact = modernLayout && volumePopup?.IsOpen == true;
+            if (nextVolumeCompact) VisibilityOf(horizontalVolume, Visibility.Collapsed);
             bool nextCompact = singleRow || videoDetail?.Visibility == Visibility.Collapsed;
             if (compact != nextCompact) { compact = nextCompact; Notify(nameof(IsCompact)); }
             if (volumeCompact != nextVolumeCompact)
