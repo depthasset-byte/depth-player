@@ -244,8 +244,11 @@ internal sealed class SuMouseGestures
         }
         if (back is not { } isBack) return;
         handled = true; // 떼는 메시지도 먹어서 WM_APPCOMMAND로 한 번 더 오지 않게
-        if (!press || Player is not { } player) return;
-        if (isBack) player.OpenNextItem(); else player.OpenPrevItem();
+        if (!press) return;
+        // Su플레이어 재생목록(Queue)을 따라 이동 — 재생바의 이전/다음 버튼과 같은 동작
+        var queue = view.Queue;
+        if (isBack) { if (queue.CanNext) queue.Next(); else if (Player?.Playlist.NextItem is { } item) Player.OpenAsync(item); }
+        else        { if (queue.CanPrevious) queue.Previous(); else if (Player?.Playlist.PrevItem is { } item) Player.OpenAsync(item); }
     }
 
     void Wheel(object sender, MouseWheelEventArgs e)
