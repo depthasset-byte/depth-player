@@ -65,6 +65,7 @@ internal sealed class SuMouseGestures
     Window? dragWindow;
     long dragOrigin, dragTarget;
     DateTime lastDragSeek;
+    bool resumeAfterDrag; // 끄는 동안 일시정지했다가 놓으면 다시 재생
 
     /// <summary>끌어서 이동하는 중인지 (이동 중에는 재생바를 보여 줌)</summary>
     internal bool IsSeekDragging => dragWindow != null;
@@ -83,6 +84,8 @@ internal sealed class SuMouseGestures
             if (Math.Abs(dx) < DragStart || Math.Abs(dx) < Math.Abs(dy) * 1.5) return;
             dragWindow = window;
             dragOrigin = dragTarget = player.CurTime;
+            resumeAfterDrag = player.IsPlaying;
+            if (resumeAfterDrag) player.Pause();
             leftPending = false; singleClick.Stop();
             window.CaptureMouse();
             SeekDragChanged?.Invoke();
@@ -120,6 +123,8 @@ internal sealed class SuMouseGestures
     {
         if (dragWindow is not { } window) return false;
         if (e != null && Player is { } player) UpdateDrag(player, e.GetPosition(window).X - downPos.X, window.ActualWidth, final: true);
+        if (resumeAfterDrag && Player is { CanPlay: true } resume) resume.Play();
+        resumeAfterDrag = false;
         dragWindow = null;
         leftCandidate = false;
         if (window.IsMouseCaptured) window.ReleaseMouseCapture();

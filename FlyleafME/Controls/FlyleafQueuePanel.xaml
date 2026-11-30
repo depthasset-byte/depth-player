@@ -133,8 +133,13 @@
             </StackPanel>
         </WrapPanel>
         <Grid Grid.Row="2" Margin="0,0,0,6">
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <!-- Su: 상위 폴더를 재생목록으로 (Backspace) -->
+            <Button Grid.Column="0" Content="&#xE74A;" ToolTip="상위 폴더를 재생목록으로 (Backspace)" AutomationProperties.Name="상위 폴더"
+                    Click="ParentFolder_Click">
+                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QueueIcon}"><Setter Property="Margin" Value="0,0,4,0"/></Style></Button.Style>
+            </Button>
+            <Grid Grid.Column="1">
                 <TextBox x:Name="SearchBox" Style="{StaticResource FlyleafME.InputStyle}" Padding="27,5,8,5"
                          VerticalContentAlignment="Center" AutomationProperties.Name="재생목록 검색" ToolTip="제목, 경로, URL 검색"/>
                 <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="9,0,0,0" VerticalAlignment="Center"
@@ -146,7 +151,7 @@
                     </Style></TextBlock.Style>
                 </TextBlock>
             </Grid>
-            <Button Grid.Column="1" Content="&#xE711;" ToolTip="검색 지우기" Click="ClearSearch_Click">
+            <Button Grid.Column="2" Content="&#xE711;" ToolTip="검색 지우기" Click="ClearSearch_Click">
                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QueueIcon}"><Setter Property="Margin" Value="4,0,0,0"/>
                     <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="IsEnabled" Value="False"/></DataTrigger></Style.Triggers>
                 </Style></Button.Style>

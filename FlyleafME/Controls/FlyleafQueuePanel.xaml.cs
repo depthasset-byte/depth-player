@@ -79,6 +79,12 @@ public partial class FlyleafQueuePanel : UserControl
     }
 
     void ClearSearch_Click(object sender, RoutedEventArgs e) { SearchBox.Clear(); SearchBox.Focus(); }
+    // Su: 상위 폴더를 재생목록으로
+    void ParentFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (Context?.MediaElement is { HasPlaylistActionHandler: true } view)
+            view.RequestPlaylistAction(new FlyleafPlaylistActionEventArgs(FlyleafPlaylistAction.ParentFolder));
+    }
 
 
     void RefreshRows()

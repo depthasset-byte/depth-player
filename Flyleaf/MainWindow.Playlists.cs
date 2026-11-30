@@ -208,6 +208,9 @@ public partial class MainWindow
             bool append = e.Action is FlyleafPlaylistAction.Add or FlyleafPlaylistAction.AddFolder or FlyleafPlaylistAction.AddUrl;
             switch (e.Action)
             {
+                case FlyleafPlaylistAction.ParentFolder: // Su
+                    await GoToParentFolderCore();
+                    break;
                 case FlyleafPlaylistAction.New:
                     if (!await ConfirmPlaylistReplacement()) return;
                     MediaElement.Albums.ReturnToLive(); MediaElement.Queue.Clear(); playlistPath = null; playlistName = "새 재생목록";

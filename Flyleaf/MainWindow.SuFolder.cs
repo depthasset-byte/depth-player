@@ -75,7 +75,11 @@ public partial class MainWindow
     async void GoToParentFolder()
     {
         if (playlistDisposed) return;
-        await RunPlaylistOperation(async () =>
+        await RunPlaylistOperation(GoToParentFolderCore);
+    }
+
+    async Task GoToParentFolderCore()
+    {
         {
             var current = MediaElement.Queue.CurrentSource?.Input ?? Player.Playlist.Url;
             var currentFile = current != null && IsSuLocalMediaFile(current) ? current : null;
@@ -97,6 +101,6 @@ public partial class MainWindow
             MediaElement.Queue.ReplaceEntries(paths.Select(path => new FlyleafQueueEntry { Input = path }));
             MarkSuFolderPlaylist(parent);
             MediaElement.ShowOSD($"상위 폴더: {SuFolderTitle(parent)} · {paths.Length:N0}개");
-        });
+        }
     }
 }
