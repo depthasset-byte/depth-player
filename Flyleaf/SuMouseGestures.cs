@@ -66,6 +66,7 @@ internal sealed class SuMouseGestures
     long dragOrigin, dragTarget;
     DateTime lastDragSeek;
     bool resumeAfterDrag; // 끄는 동안 일시정지했다가 놓으면 다시 재생
+    long lastSoughtTarget = -1; // 끄는 동안 마지막으로 이동한 위치
 
     /// <summary>끌어서 이동하는 중인지 (이동 중에는 재생바를 보여 줌)</summary>
     internal bool IsSeekDragging => dragWindow != null;
@@ -84,6 +85,7 @@ internal sealed class SuMouseGestures
             if (Math.Abs(dx) < DragStart || Math.Abs(dx) < Math.Abs(dy) * 1.5) return;
             dragWindow = window;
             dragOrigin = dragTarget = player.CurTime;
+            lastSoughtTarget = -1;
             resumeAfterDrag = player.IsPlaying;
             if (resumeAfterDrag) player.Pause();
             leftPending = false; singleClick.Stop();
@@ -104,11 +106,20 @@ internal sealed class SuMouseGestures
         long delta = dragTarget - dragOrigin;
         SeekDragUpdated?.Invoke(dragTarget, duration, delta);
 
-        // 끄는 동안은 0.15초마다 빠르게(키프레임) 이동, 놓을 때 정확한 위치로
-        if (final) player.SeekAccurate((int)(dragTarget / 10_000));
+        // 끄는 동안은 0.15초마다 빠르게(키프레임) 이동.
+        // 놓을 때: 다시 재생할 거면 바로 시작하도록 빠른 이동(이미 그 위치면 이동 없이), 멈춘 채면 정확한 위치로
+        if (final)
+        {
+            if (resumeAfterDrag)
+            {
+                if (dragTarget != lastSoughtTarget) player.Seek((int)(dragTarget / 10_000), forward: delta >= 0);
+            }
+            else player.SeekAccurate((int)(dragTarget / 10_000));
+        }
         else if (DateTime.UtcNow - lastDragSeek > TimeSpan.FromMilliseconds(150))
         {
             lastDragSeek = DateTime.UtcNow;
+            lastSoughtTarget = dragTarget;
             player.Seek((int)(dragTarget / 10_000), forward: delta >= 0);
         }
     }
