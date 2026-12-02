@@ -51,8 +51,8 @@ internal sealed class SuMouseGestures
         {
             if (window == null) continue;
             window.PreviewMouseLeftButtonDown += gestures.LeftDown;
-            window.PreviewMouseLeftButtonUp += gestures.LeftUp;
-            window.PreviewMouseMove += gestures.Move;
+            window.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(gestures.LeftUp), handledEventsToo: true);
+            window.AddHandler(UIElement.PreviewMouseMoveEvent, new MouseEventHandler(gestures.Move), handledEventsToo: true);
             window.LostMouseCapture += gestures.LostCapture;
             window.PreviewMouseRightButtonUp += gestures.RightUp;
             window.MouseWheel += gestures.Wheel; // 자식 컨트롤(볼륨 등)이 처리한 휠은 오지 않음
@@ -66,10 +66,10 @@ internal sealed class SuMouseGestures
     const double DragStart = 14;              // 이만큼 가로로 끌면 이동 모드 시작
     // 화면 너비 전체를 끌면 영상 전체 길이만큼 이동 (한 번에 처음~끝까지)
     Window? dragWindow;
+    double dragWidth;
     long dragOrigin, dragTarget;
     DateTime lastDragSeek;
     bool resumeAfterDrag; // 끄는 동안 일시정지했다가 놓으면 다시 재생
-    long lastSoughtTarget = -1; // 끄는 동안 마지막으로 이동한 위치
 
     /// <summary>끌어서 이동하는 중인지 (이동 중에는 재생바를 보여 줌)</summary>
     internal bool IsSeekDragging => dragWindow != null;
@@ -79,50 +79,47 @@ internal sealed class SuMouseGestures
 
     void Move(object sender, MouseEventArgs e)
     {
+        if ((!leftCandidate && dragWindow == null) || e.LeftButton != MouseButtonState.Pressed ||
+            Player is not { CanPlay: true, Duration: > 0 } player) return;
+
         var window = (Window)sender;
+        var pos = window.PointToScreen(e.GetPosition(window));
         if (dragWindow == null)
         {
-            if (!leftCandidate || e.LeftButton != MouseButtonState.Pressed || Player is not { CanPlay: true, Duration: > 0 } player) return;
-            var pos = e.GetPosition(window);
+            if (player.Renderer?.Pano360.Enabled == true) return;
             double dx = pos.X - downPos.X, dy = pos.Y - downPos.Y;
-            if (Math.Abs(dx) < DragStart || Math.Abs(dx) < Math.Abs(dy) * 1.5) return;
+            double width = window.PointToScreen(new Point(window.ActualWidth, 0)).X - window.PointToScreen(new Point()).X;
+            double scale = width / Math.Max(1, window.ActualWidth);
+            if (width <= 0 || Math.Abs(dx) < DragStart * scale || Math.Abs(dx) < Math.Abs(dy) * 1.5 || !window.CaptureMouse()) return;
             dragWindow = window;
+            dragWidth = width;
             dragOrigin = dragTarget = player.CurTime;
-            lastSoughtTarget = -1;
+            lastDragSeek = DateTime.MinValue;
             resumeAfterDrag = player.IsPlaying;
             if (resumeAfterDrag) player.Pause();
             leftPending = false; singleClick.Stop();
-            window.CaptureMouse();
             SeekDragChanged?.Invoke();
         }
-        if (!ReferenceEquals(window, dragWindow) || Player is not { } target) return;
-        UpdateDrag(target, e.GetPosition(window).X - downPos.X, window.ActualWidth, final: false);
+        UpdateDrag(player, pos.X - downPos.X, final: false);
         e.Handled = true;
     }
 
-    void UpdateDrag(Player player, double dx, double width, bool final)
+    void UpdateDrag(Player player, double dx, bool final)
     {
         long duration = player.Duration;
-        long offset = (long)(dx / Math.Max(1, width) * duration);
+        long offset = (long)(dx / Math.Max(1, dragWidth) * duration);
         dragTarget = Math.Clamp(dragOrigin + offset, 0, Math.Max(0, duration - TimeSpan.FromMilliseconds(500).Ticks));
 
         long delta = dragTarget - dragOrigin;
         SeekDragUpdated?.Invoke(dragTarget, duration, delta);
 
-        // 끄는 동안은 0.15초마다 빠르게(키프레임) 이동.
-        // 놓을 때: 다시 재생할 거면 바로 시작하도록 빠른 이동(이미 그 위치면 이동 없이), 멈춘 채면 정확한 위치로
+        // 끄는 동안은 키프레임으로 미리 보고, 놓을 때는 목표 위치를 정확히 적용한다.
+        // 미리 보기와 같은 위치여도 키프레임에 그대로 남을 수 있으므로 다시 요청한다.
         if (final)
-        {
-            if (resumeAfterDrag)
-            {
-                if (dragTarget != lastSoughtTarget) player.Seek((int)(dragTarget / 10_000), forward: delta >= 0);
-            }
-            else player.SeekAccurate((int)(dragTarget / 10_000));
-        }
+            player.SeekAccurate((int)(dragTarget / 10_000));
         else if (DateTime.UtcNow - lastDragSeek > TimeSpan.FromMilliseconds(150))
         {
             lastDragSeek = DateTime.UtcNow;
-            lastSoughtTarget = dragTarget;
             player.Seek((int)(dragTarget / 10_000), forward: delta >= 0);
         }
     }
@@ -133,10 +130,11 @@ internal sealed class SuMouseGestures
         return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
     }
 
-    bool EndDrag(MouseButtonEventArgs? e)
+    bool EndDrag(Window? source = null, MouseButtonEventArgs? e = null)
     {
         if (dragWindow is not { } window) return false;
-        if (e != null && Player is { } player) UpdateDrag(player, e.GetPosition(window).X - downPos.X, window.ActualWidth, final: true);
+        if (source != null && e != null && Player is { CanPlay: true } player)
+            UpdateDrag(player, source.PointToScreen(e.GetPosition(source)).X - downPos.X, final: true);
         if (resumeAfterDrag && Player is { CanPlay: true } resume) resume.Play();
         resumeAfterDrag = false;
         dragWindow = null;
@@ -148,7 +146,7 @@ internal sealed class SuMouseGestures
 
     void LostCapture(object sender, MouseEventArgs e)
     {
-        if (ReferenceEquals(sender, dragWindow)) EndDrag(null);
+        if (ReferenceEquals(sender, dragWindow)) EndDrag();
     }
     #endregion
 
@@ -183,17 +181,18 @@ internal sealed class SuMouseGestures
             return;
         }
         leftCandidate = NoModifiers && !IsOnControl(e.OriginalSource, window);
-        downPos = e.GetPosition(window);
+        if (leftCandidate) downPos = window.PointToScreen(e.GetPosition(window));
     }
 
     void LeftUp(object sender, MouseButtonEventArgs e)
     {
-        if (EndDrag(e)) { e.Handled = true; return; } // 끌어서 이동을 마침 (재생/일시정지 안 함)
+        var window = (Window)sender;
+        if (EndDrag(window, e)) { e.Handled = true; return; } // 끌어서 이동을 마침 (재생/일시정지 안 함)
         if (!leftCandidate) return;
         leftCandidate = false;
-        var window = (Window)sender;
-        var pos = e.GetPosition(window);
-        if (Math.Abs(pos.X - downPos.X) > ClickSlop || Math.Abs(pos.Y - downPos.Y) > ClickSlop) return; // 창 끌기
+        var pos = window.PointToScreen(e.GetPosition(window));
+        double slop = ClickSlop * VisualTreeHelper.GetDpi(window).DpiScaleX;
+        if (Math.Abs(pos.X - downPos.X) > slop || Math.Abs(pos.Y - downPos.Y) > slop) return;
         leftPending = true;
         singleClick.Stop();
         singleClick.Start();

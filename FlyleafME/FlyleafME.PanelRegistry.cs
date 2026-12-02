@@ -130,13 +130,19 @@ public partial class FlyleafME
         if (panels.TryGetValue(id, out var panel)) ClosePanel(panel);
     }
 
-    /// <summary>Close an open panel, or open it using its last presentation.</summary>
+    /// <summary>Close a visible panel, reveal an auto-hidden queue, or open it using its last presentation.</summary>
     public void TogglePanel(string id)
     {
         Dispatcher.VerifyAccess();
         ObjectDisposedException.ThrowIf(disposed, this);
-        if (panels.TryGetValue(id, out var panel) && panel.IsOpen) ClosePanel(panel);
-        else ShowPanel(id);
+        bool isQueue = id == "queue";
+        if (panels.TryGetValue(id, out var panel) && panel.IsOpen &&
+            !(isQueue && ReferenceEquals(panel, suAutoHidePanel) && !suPanelRevealed))
+            ClosePanel(panel);
+        else if (isQueue)
+            SuShowQueuePanel(TimeSpan.FromSeconds(4));
+        else
+            ShowPanel(id);
     }
 
     void RefreshPanelContexts()
