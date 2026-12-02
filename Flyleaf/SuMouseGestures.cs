@@ -116,7 +116,7 @@ internal sealed class SuMouseGestures
         // 끄는 동안은 키프레임으로 미리 보고, 놓을 때는 목표 위치를 정확히 적용한다.
         // 미리 보기와 같은 위치여도 키프레임에 그대로 남을 수 있으므로 다시 요청한다.
         if (final)
-            player.SeekAccurate((int)(dragTarget / 10_000));
+            player.SeekAccurateAndPlay((int)(dragTarget / 10_000));
         else if (DateTime.UtcNow - lastDragSeek > TimeSpan.FromMilliseconds(150))
         {
             lastDragSeek = DateTime.UtcNow;
@@ -135,7 +135,7 @@ internal sealed class SuMouseGestures
         if (dragWindow is not { } window) return false;
         if (source != null && e != null && Player is { CanPlay: true } player)
             UpdateDrag(player, source.PointToScreen(e.GetPosition(source)).X - downPos.X, final: true);
-        if (resumeAfterDrag && Player is { CanPlay: true } resume) resume.Play();
+        else if (resumeAfterDrag && Player is { CanPlay: true } resume) resume.Play();
         resumeAfterDrag = false;
         dragWindow = null;
         leftCandidate = false;

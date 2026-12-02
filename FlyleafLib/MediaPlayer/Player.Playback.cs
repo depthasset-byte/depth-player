@@ -48,13 +48,15 @@ partial class Player
     /// <summary>
     /// Plays AVS streams
     /// </summary>
-    public void Play()
+    public void Play() => Play(afterSeek: false);
+
+    void Play(bool afterSeek)
     {
         int requestId;
 
         lock (lockActions)
         {
-            if (!canPlay || status == Status.Playing || status == Status.Ended || IsDisposed)
+            if (!canPlay || status == Status.Playing || (!afterSeek && status == Status.Ended) || IsDisposed)
                 return;
 
             status = Status.Playing;
@@ -285,6 +287,13 @@ partial class Player
     /// <param name="ms"></param>
     public void SeekAccurate(int ms)
         => Seek(ms, false, !IsLive);
+
+    /// <summary>Seeks to the given timestamp and starts playback when the seek worker is ready.</summary>
+    public void SeekAccurateAndPlay(int ms)
+    {
+        SeekAccurate(ms);
+        Play(afterSeek: true);
+    }
 
     public void ToggleSeekAccurate()
         => Config.Playback.SeekAccurate = !Config.Playback.SeekAccurate;
