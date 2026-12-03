@@ -632,6 +632,16 @@
             </Grid>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="FlyleafME.PlaybackRepeatCheckBoxStyle" TargetType="CheckBox" BasedOn="{StaticResource FlyleafME.CheckBoxStyle}">
+        <Setter Property="Content" Value="자동 반복"/>
+        <Setter Property="ToolTip" Value="현재 항목이 끝나면 처음부터 다시 재생합니다."/>
+        <Setter Property="Foreground" Value="{DynamicResource FlyleafME.OverlayTextBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="6,0,0,0"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="IsEnabled" Value="{Binding CanSeek, RelativeSource={RelativeSource TemplatedParent}}"/>
+        <Setter Property="IsChecked" Value="{Binding Player.LoopPlayback, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+    </Style>
     <ControlTemplate x:Key="FlyleafME.PlaybackBarClassicTemplate" TargetType="me:FlyleafPlaybackBar">
             <Border x:Name="PART_Surface" Margin="8,0,8,8" Padding="10,5,10,5" Background="{DynamicResource FlyleafME.OverlayBrush}"
                     BorderBrush="{DynamicResource FlyleafME.OverlayBorderBrush}" BorderThickness="1" CornerRadius="8" SnapsToDevicePixels="True">
@@ -658,6 +668,7 @@
                                     Command="{Binding NextCommand, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding HasNext, RelativeSource={RelativeSource TemplatedParent}}"/>
                             <Button x:Name="PART_Stop" Content="&#xE71A;" ToolTip="정지" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Command="{Binding Player.Commands.Stop, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding CanStop, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <CheckBox x:Name="PART_Repeat" Style="{StaticResource FlyleafME.PlaybackRepeatCheckBoxStyle}"/>
                         </StackPanel>
                     <Grid Grid.Column="1" Margin="4,0,10,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -831,6 +842,7 @@
                                     Command="{Binding NextCommand, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding HasNext, RelativeSource={RelativeSource TemplatedParent}}"/>
                             <Button x:Name="PART_Stop" Content="&#xE71A;" AutomationProperties.Name="정지" Style="{StaticResource FlyleafME.PlaybackIconButtonStyle}"
                                     Command="{Binding Player.Commands.Stop, RelativeSource={RelativeSource TemplatedParent}}" IsEnabled="{Binding CanStop, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <CheckBox x:Name="PART_Repeat" Style="{StaticResource FlyleafME.PlaybackRepeatCheckBoxStyle}"/>
                         </StackPanel>
                         <StackPanel x:Name="PART_SuSingleLine" Grid.Row="1" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0" ClipToBounds="True">
                         <StackPanel x:Name="PART_SourceGroup" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Visibility="Collapsed">

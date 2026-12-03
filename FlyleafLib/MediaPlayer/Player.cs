@@ -176,18 +176,8 @@ public unsafe partial class Player : NotifyPropertyChanged, IDisposable
         get => status;
         private set
         {
-            if (Set(ref _Status, value))
-            {
-                // Loop Playback
-                if (value == Status.Ended)
-                {
-                    if (LoopPlayback && !ReversePlayback)
-                    {
-                        int seekMs = (int)(MainDemuxer.StartTime == 0 ? 0 : MainDemuxer.StartTime / 10000);
-                        Seek(seekMs);
-                    }
-                }
-            }
+            if (Set(ref _Status, value) && value == Status.Ended && LoopPlayback)
+                Play();
         }
     }
     internal volatile Status status = Status.Stopped;

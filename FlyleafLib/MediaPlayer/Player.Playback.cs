@@ -56,8 +56,15 @@ partial class Player
 
         lock (lockActions)
         {
-            if (!canPlay || status == Status.Playing || (!afterSeek && status == Status.Ended) || IsDisposed)
+            if (!canPlay || status == Status.Playing || IsDisposed)
                 return;
+
+            if (!afterSeek && status == Status.Ended)
+            {
+                if (!isLive && !ReversePlayback)
+                    Seek(0, false, false, replayRequestId: ++playRequestId);
+                return;
+            }
 
             status = Status.Playing;
             requestId = ++playRequestId;
@@ -298,7 +305,7 @@ partial class Player
     public void ToggleSeekAccurate()
         => Config.Playback.SeekAccurate = !Config.Playback.SeekAccurate;
 
-    private void Seek(int ms, bool forward, bool accurate)
+    private void Seek(int ms, bool forward, bool accurate, int? replayRequestId = null)
     {
         bool startSeekTask;
         lock (seeks)
@@ -308,7 +315,7 @@ partial class Player
 
             _CurTime = curTime = ms * (long)10000;
             var version = Interlocked.Increment(ref seekRequestVersion);
-            seeks.Push(new SeekData(ms, forward, accurate, version, OpenCancellationVersion));
+            seeks.Push(new SeekData(ms, forward, accurate, version, OpenCancellationVersion, replayRequestId));
 
             startSeekTask = !taskPlayRuns && !taskSeekRuns;
             if (startSeekTask)
@@ -338,7 +345,7 @@ partial class Player
 
     void PausedSeekTask()
     {
-        int ret;
+        int ret = -1;
         bool wasEnded = false;
         bool seekExecuting = false;
         SeekData seekData = null;
@@ -351,12 +358,14 @@ partial class Player
             {
                 lock (seeks)
                 {
-                    if (!canPlay || !seeks.TryPop(out seekData))
+                    if (!canPlay || !seeks.TryPop(out var nextSeek))
                         break;
 
                     seeks.Clear();
+                    seekData = nextSeek;
                 }
 
+                ret = -1;
                 seekExecuting = true;
                 SeekStarted?.Invoke(this, seekData.ms);
 
@@ -438,6 +447,7 @@ partial class Player
         }
         catch (Exception e)
         {
+            ret = -1;
             if (seekExecuting) { seekExecuting = false; NotifySeekResult(-1, seekData); }
             Log.Error($"Seek failed ({e.Message})");
         }
@@ -466,7 +476,21 @@ partial class Player
                     if (restartSeek)
                         StartPausedSeekTask();
 
-                    if ((wasEnded && Config.Playback.AutoPlay) || stoppedWithError != null) // TBR: Possible race condition with if (Status == Status.Playing)
+                    if (seekData?.ReplayRequestId is int replayRequestId)
+                    {
+                        if (!restartSeek && ret >= 0)
+                            UI(() =>
+                            {
+                                lock (lockActions)
+                                {
+                                    if (status == Status.Paused && replayRequestId == playRequestId &&
+                                        seekData.Version == Volatile.Read(ref seekRequestVersion) &&
+                                        seekData.OpenVersion == OpenCancellationVersion)
+                                        Play();
+                                }
+                            });
+                    }
+                    else if ((wasEnded && Config.Playback.AutoPlay) || stoppedWithError != null) // TBR: Possible race condition with if (Status == Status.Playing)
                         Play();
                 }
             }
@@ -514,6 +538,7 @@ class SeekData
     public bool accurate;
     public long Version;
     public long OpenVersion;
-    public SeekData(int ms, bool forward, bool accurate, long version, long openVersion)
-        { this.ms = ms; this.forward = forward && !accurate; this.accurate = accurate; Version = version; OpenVersion = openVersion; }
+    public int? ReplayRequestId { get; }
+    public SeekData(int ms, bool forward, bool accurate, long version, long openVersion, int? replayRequestId)
+        { this.ms = ms; this.forward = forward && !accurate; this.accurate = accurate; Version = version; OpenVersion = openVersion; ReplayRequestId = replayRequestId; }
 }
