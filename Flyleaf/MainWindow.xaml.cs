@@ -1006,6 +1006,21 @@ public partial class MainWindow : Window
 
     void PlayerWindow_Activated(object? sender, EventArgs e) => App.Instance.ActivatePlayerWindow(this);
 
+    // Surface and overlay windows have their own key handlers. The owner can also receive focus.
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.Space)
+            Player.KeyDown(Player, e);
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (!e.Handled && e.Key == Key.Space)
+            Player.KeyUp(Player, e);
+    }
+
     internal void CaptureProfile()
     {
         if (Player.IsDisposed) return;

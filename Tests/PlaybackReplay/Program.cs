@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Flyleaf.Controls.WPF;
 using FlyleafLib;
@@ -63,18 +64,23 @@ internal static class PlaybackReplayChecks
         WaitUntil(() => Volatile.Read(ref completed) == 2, "Manual replay did not finish");
         PumpDispatcher(100);
 
+        Require(Player.KeyDown(player, Key.Space) && Player.KeyUp(player, Key.Space), "Space did not invoke the playback shortcut");
+        WaitUntil(() => player.IsPlaying && player.CurTime < player.Duration / 2, "Space did not restart from the beginning");
+        WaitUntil(() => Volatile.Read(ref completed) == 3, "Space replay did not finish");
+        PumpDispatcher(100);
+
         var repeatBox = (CheckBox)bar.Template.FindName("PART_Repeat", bar);
         var repeatToggle = (IToggleProvider)new CheckBoxAutomationPeer(repeatBox);
         repeatToggle.Toggle();
         PumpDispatcher(30);
         play.Command.Execute(null);
-        WaitUntil(() => Volatile.Read(ref completed) >= 4, "Repeat did not complete a second pass with autoplay disabled");
+        WaitUntil(() => Volatile.Read(ref completed) >= 5, "Repeat did not complete a second pass with autoplay disabled");
         WaitUntil(() => player.IsPlaying, "Repeat did not begin another pass");
         repeatToggle.Toggle();
         WaitUntil(() => player.Status == Status.Ended, "Turning repeat off did not let playback stop");
         PumpDispatcher(150);
         Require(!player.LoopPlayback && !player.IsPlaying, "Playback restarted after repeat was turned off");
-        Console.WriteLine("PASS: playback button replay, automatic repeat, and both playback bar checkboxes.");
+        Console.WriteLine("PASS: playback button and Space replay, automatic repeat, and both playback bar checkboxes.");
 
         void WaitUntil(Func<bool> condition, string message)
         {
