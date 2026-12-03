@@ -10,6 +10,7 @@ namespace Flyleaf;
 public partial class App : Application
 {
     public static App Instance => (App)Current;
+    public static string DisplayTitle { get; } = $"Su플레이어 {typeof(App).Assembly.GetName().Version!.ToString(3)}";
     public AppConfig Config => store.Application;
     static readonly string AppDataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuPlayer");
