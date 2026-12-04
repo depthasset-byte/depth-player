@@ -79,8 +79,6 @@ public partial class MainWindow : Window
 
     FlyleafAppearanceOptions Appearance => MediaElement.UIConfig.Appearance;
     FlyleafTheme theme => Appearance.Theme;
-    bool headerVisible = true;
-    bool playbackBarVisible = true;
     bool outlineVisible = true;
     double preferredLandscapeWidth, preferredPortraitHeight;
     RectNative? dockVideoBounds;
@@ -246,6 +244,7 @@ public partial class MainWindow : Window
         focusOverlay = MediaElement.Host.Overlay;
         if (focusSurface != null) focusSurface.Activated += PlayerWindow_Activated;
         if (focusOverlay != null) focusOverlay.Activated += PlayerWindow_Activated;
+        InitializeEdgeHover();
         InitializeSuAudioOutput(); // 제목줄에 스피커/헤드셋 표시
         InitializeSuBarDrag(); // 아래 재생바 빈 곳을 끌어 창 이동
         InitializeSuAutoClose(); // 멈춘 채 정한 시간이 지나면 자동으로 끄기
@@ -354,7 +353,7 @@ public partial class MainWindow : Window
     {
         UpdateThemeMenu();
         UpdateWindowIcon();
-        UpdatePlaybackBarVisibility();
+        UpdateHeaderVisibility();
     }
 
     void UpdateWindowIcon()
@@ -420,44 +419,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        bool fullscreen = IsSuFullscreen;
-        EnsureEdgeTimer(fullscreen);
-        bool show = fullscreen && Player.CanPlay
-            ? SuHeaderVisibleInFullscreen()
-            : MediaElement.HasDockedPanels || (!Player.CanPlay && Player.Status != Status.Opening) || Player.Activity.Mode == ActivityMode.FullActive;
-        if (SuSeekDragging) show = false;
-        if (show != headerVisible)
-        {
-            headerVisible = show;
-            HeaderBar.IsHitTestVisible = show;
-            HeaderBar.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0,
-                TimeSpan.FromMilliseconds(show ? 160 : 350)));
-        }
-        UpdatePlaybackBarVisibility();
-        UpdateWindowOutlineVisibility();
-    }
-
-    void UpdatePlaybackBarVisibility()
-    {
-        if (PlaybackBar == null)
-            return;
-
-        bool show = MediaElement.UIConfig.PlaybackBar.Visibility switch
-        {
-            FlyleafVisibilityPolicy.Always => true,
-            FlyleafVisibilityPolicy.Never => false,
-            _ => IsSuFullscreen && Player.CanPlay
-                ? SuPlaybackBarVisibleInFullscreen()
-                : (!Player.CanPlay && Player.Status != Status.Opening) || Player.Activity.Mode == ActivityMode.FullActive
-        };
-        if (SuSeekDragging) show = false;
-        if (show != playbackBarVisible)
-        {
-            playbackBarVisible = show;
-            PlaybackBar.IsHitTestVisible = show;
-            PlaybackBar.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0,
-                TimeSpan.FromMilliseconds(show ? 160 : 350)));
-        }
+        UpdateEdgeBars();
         UpdateWindowOutlineVisibility();
     }
 
@@ -1034,6 +996,7 @@ public partial class MainWindow : Window
 
     void Window_Closed(object? sender, EventArgs e)
     {
+        DisposeEdgeHover();
         CaptureProfile();
         CaptureWindowDefaults(closing: true);
         if (closingPanels != null && App.Instance.Config.Window.StartupPanelLayout == StartupPanelLayoutMode.LastUsed)

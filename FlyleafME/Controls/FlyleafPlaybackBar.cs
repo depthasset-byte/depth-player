@@ -620,7 +620,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
 
         // The first enter event can still target the handle's previous position.
         var handle = (ButtonBase)sender;
-        if (!DynamicInteractionActive && new Rect(handle.RenderSize).Contains(e.GetPosition(handle)))
+        if (!IsInteractionActive && new Rect(handle.RenderSize).Contains(e.GetPosition(handle)))
             SetDynamicExpanded(true);
     }
 
@@ -644,9 +644,15 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         Notify(nameof(DynamicPinned));
     }
 
-    bool DynamicInteractionActive => IsMouseCaptureWithin || volumePopup?.IsOpen == true || openPlaybackMenus.Count != 0;
+    public bool IsInteractionActive => IsMouseCaptureWithin || volumePopup?.IsOpen == true || openPlaybackMenus.Count != 0;
+
+    public void ExpandDynamicControls()
+    {
+        if (IsDynamicMode) SetDynamicExpanded(true);
+    }
+
     bool CanCollapseDynamic => dynamicExpanded && !DynamicPinned && !IsMouseOver &&
-        !IsNonClientPointerOverDynamicHandleBand && !DynamicInteractionActive;
+        !IsNonClientPointerOverDynamicHandleBand && !IsInteractionActive;
 
     void DynamicCaptureChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
@@ -665,7 +671,7 @@ public class FlyleafPlaybackBar : Control, INotifyPropertyChanged
         if (IsVisible && IsHitTestVisible) return;
         ResetDynamicHandlePosition();
         UpdateNonClientDynamicHandleHover(null);
-        if (!DynamicPinned && !DynamicInteractionActive) SetDynamicExpanded(false);
+        if (!DynamicPinned && !IsInteractionActive) SetDynamicExpanded(false);
     }
 
     void SetDynamicExpanded(bool expanded)

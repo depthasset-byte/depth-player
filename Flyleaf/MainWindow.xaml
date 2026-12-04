@@ -36,8 +36,8 @@
                   AttachedDragMove="None" AttachedResize="None"
                   KeyBindings="Both" ToggleFullScreenOnDoubleClick="Both">
         <me:FlyleafME.HeaderContent>
-                        <Border x:Name="HeaderBar" Height="24"
-                                Background="{DynamicResource FlyleafME.OverlayBrush}"
+                        <Border x:Name="HeaderBar" Height="24" Visibility="Hidden"
+                                Background="{DynamicResource FlyleafME.BarBackgroundBrush}"
                                 BorderBrush="{DynamicResource FlyleafME.OverlayBorderBrush}" BorderThickness="0,0,0,1">
                             <Grid Margin="8,0">
                                 <Grid.ColumnDefinitions>
@@ -158,7 +158,7 @@
             <Grid>
                 <me:FlyleafOverlayLayout>
                     <me:FlyleafOverlayLayout.BottomContent>
-                        <me:FlyleafPlaybackBar x:Name="PlaybackBar" Visibility="Visible"/>
+                        <me:FlyleafPlaybackBar x:Name="PlaybackBar" Visibility="Hidden"/>
                     </me:FlyleafOverlayLayout.BottomContent>
                 </me:FlyleafOverlayLayout>
                 <!-- Su플레이어: 화면을 끌어 이동할 때만 보이는 깔끔한 진행 막대 -->

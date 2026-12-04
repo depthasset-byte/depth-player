@@ -36,6 +36,7 @@
 
     <!-- Overlay contrast is defined separately from normal application surfaces. -->
     <SolidColorBrush x:Key="FlyleafME.OverlayBrush" Color="#D90E1418"/>
+    <SolidColorBrush x:Key="FlyleafME.BarBackgroundBrush" Color="#800E1418"/>
     <SolidColorBrush x:Key="FlyleafME.OverlayBorderBrush" Color="#3A4E5C6B"/>
     <SolidColorBrush x:Key="FlyleafME.OverlayHoverBrush" Color="#60405563"/>
     <SolidColorBrush x:Key="FlyleafME.OverlayPressedBrush" Color="#8A4E6577"/>

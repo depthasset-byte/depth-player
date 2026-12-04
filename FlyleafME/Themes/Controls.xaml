@@ -643,7 +643,7 @@
         <Setter Property="IsChecked" Value="{Binding Player.LoopPlayback, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
     </Style>
     <ControlTemplate x:Key="FlyleafME.PlaybackBarClassicTemplate" TargetType="me:FlyleafPlaybackBar">
-            <Border x:Name="PART_Surface" Margin="8,0,8,8" Padding="10,5,10,5" Background="{DynamicResource FlyleafME.OverlayBrush}"
+            <Border x:Name="PART_Surface" Margin="8,0,8,8" Padding="10,5,10,5" Background="{DynamicResource FlyleafME.BarBackgroundBrush}"
                     BorderBrush="{DynamicResource FlyleafME.OverlayBorderBrush}" BorderThickness="1" CornerRadius="8" SnapsToDevicePixels="True">
                 <!-- Su플레이어: 한 줄 재생바. 왼쪽 70% = 재생 버튼 + 시간 + 탐색바, 오른쪽 30% = 나머지 버튼 -->
                 <Grid x:Name="PART_ControlsRow" Height="36" VerticalAlignment="Center">
@@ -783,7 +783,7 @@
 
     <ControlTemplate x:Key="FlyleafME.PlaybackBarModernTemplate" TargetType="me:FlyleafPlaybackBar">
         <Grid x:Name="PART_ModernFrame">
-            <Border x:Name="PART_Surface" Padding="6,4" Background="{DynamicResource FlyleafME.OverlayBrush}"
+            <Border x:Name="PART_Surface" Padding="6,4" Background="{DynamicResource FlyleafME.BarBackgroundBrush}"
                     BorderBrush="{DynamicResource FlyleafME.OverlayBorderBrush}" BorderThickness="0,1,0,0" SnapsToDevicePixels="True" ClipToBounds="True">
                 <Grid x:Name="PART_ControlsRow">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition x:Name="ModernActionsRow" Height="36"/></Grid.RowDefinitions>
