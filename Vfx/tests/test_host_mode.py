@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import time
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -122,3 +123,37 @@ def test_resident_host_clears_layers_for_changed_source(tmp_path, monkeypatch):
     assert not window.layers and window.last_display is None
     atomic_json(tmp_path / 'shutdown.json', {'ownerPid': os.getpid()})
     wait(app, lambda: session.ending and not window.isVisible())
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows 전경 창 인계')
+def test_return_keeps_vfx_visible_until_foreground_moves(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.setenv('DEPTH_PLAYER_GPU', '0')
+    app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    request = {'source': None, 'ownerPid': os.getpid(), 'requestId': 'handoff'}
+    atomic_json(tmp_path / 'request.json', request)
+    session = HostSession(tmp_path, resident=True)
+    window = PlayerWindow(session)
+    session.start(window)
+    granted = []
+
+    class ForegroundApi:
+        current = int(window.winId())
+
+        def GetForegroundWindow(self):
+            return self.current
+
+        def AllowSetForegroundWindow(self, pid):
+            granted.append((pid, window.isVisible()))
+            return True
+
+    api = session.foreground_api = ForegroundApi()
+    window.mode_checkbox.click()
+    returned = json.loads((tmp_path / 'return.json').read_text(encoding='utf-8'))
+    assert granted == [(os.getpid(), True)]
+    assert returned['restoreForeground'] is True
+    assert window.isVisible()
+    api.current = 0
+    wait(app, lambda: not window.isVisible())
+    session.shutdown()

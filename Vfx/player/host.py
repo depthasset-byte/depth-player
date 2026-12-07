@@ -6,7 +6,7 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-from PySide6.QtCore import QFileSystemWatcher, QTimer
+from PySide6.QtCore import QFileSystemWatcher, Qt, QTimer
 
 from .atomic import atomic_json
 
@@ -39,6 +39,11 @@ class HostSession:
 
     def start(self, window):
         self.window = window
+        self.foreground_api = None
+        self.handoff_deadline = 0
+        self.handoff_timer = QTimer(window)
+        self.handoff_timer.setInterval(25)
+        self.handoff_timer.timeout.connect(self.finish_foreground_handoff)
         self.timer = QTimer(window)
         self.timer.setInterval(self.poll_ms)
         self.timer.timeout.connect(self.poll)
@@ -58,6 +63,8 @@ class HostSession:
         self.started = self.active = True
         self.ready = False
         self.idle_since = None
+        self.handoff_timer.stop()
+        window.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, request.get('activateOnShow') is False)
         with window.defer_rendering():
             window.resume_host()
             if not reuse:
@@ -140,11 +147,37 @@ class HostSession:
     def suspend(self, action):
         self.active = False
         self.idle_since = time.monotonic()
-        self.window.hide()
-        self.save_return(self.window, action)
+        restore_foreground = action == 'video' and self.grant_owner_foreground()
+        if restore_foreground:
+            self.handoff_deadline = time.monotonic() + 1.2
+            self.handoff_timer.start()
+        else:
+            self.window.hide()
+        self.save_return(self.window, action, restore_foreground)
         self.save_workspace(self.window)
         if action == 'close':
             self.shutdown()
+
+    def grant_owner_foreground(self):
+        pid = self.request.get('ownerPid')
+        if os.name != 'nt' or not isinstance(pid, int) or not 0 < pid < 0xFFFFFFFF or not self.window.isVisible():
+            return False
+        if self.foreground_api is None:
+            user = ctypes.WinDLL('user32')
+            user.GetForegroundWindow.restype = wintypes.HWND
+            user.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+            user.AllowSetForegroundWindow.restype = wintypes.BOOL
+            self.foreground_api = user
+        if self.foreground_api.GetForegroundWindow() != int(self.window.winId()):
+            return False
+        return bool(self.foreground_api.AllowSetForegroundWindow(pid))
+
+    def finish_foreground_handoff(self):
+        if (time.monotonic() < self.handoff_deadline and
+                self.foreground_api.GetForegroundWindow() == int(self.window.winId())):
+            return
+        self.handoff_timer.stop()
+        self.window.hide()
 
     def owner_ended(self):
         if self.resident:
@@ -154,6 +187,7 @@ class HostSession:
 
     def shutdown(self):
         self.ending = True
+        self.handoff_timer.stop()
         self.timer.stop()
         if self.active:
             self.save_workspace(self.window)
@@ -197,7 +231,7 @@ class HostSession:
         except OSError as exc:
             window.statusBar().showMessage(f'VFX 구성을 임시 저장할 수 없습니다: {exc}')
 
-    def save_return(self, window, action):
+    def save_return(self, window, action, restore_foreground=False):
         position = None
         layer = self.video_layer(window)
         if layer:
@@ -208,6 +242,7 @@ class HostSession:
             atomic_json(self.directory / 'return.json', {
                 'requestId': self.request.get('requestId'), 'action': action,
                 'source': self.source, 'positionSeconds': position,
+                'restoreForeground': restore_foreground,
             })
         except OSError as exc:
             if self.resident:

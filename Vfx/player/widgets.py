@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import Qt, Signal, QRectF, QPointF
+from PySide6.QtCore import Qt, QEvent, Signal, QRectF, QPointF
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QImage, QPainterPath, QBrush
 from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPathItem, QWidget
 
@@ -10,6 +10,11 @@ class Viewer(QGraphicsView):
     pixel = Signal(int, int)
     stroke_finished = Signal(list)
     wipe_changed = Signal(float, float)
+    scrub_started = Signal()
+    scrub_moved = Signal(float)
+    scrub_finished = Signal(float)
+    scrub_cancelled = Signal()
+    scrub_threshold = 14
 
     def __init__(self):
         super().__init__()
@@ -17,13 +22,17 @@ class Viewer(QGraphicsView):
         self.item = self.scene().addPixmap(QPixmap())
         self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
-        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setMouseTracking(True)
         self.setFrameShape(QGraphicsView.Shape.NoFrame)
         self.auto_fit = True
         self.annotate = False
         self.wipe_mode = ''
         self._wiping = False
+        self._scrub_origin = None
+        self._scrub_width = 1
+        self._scrubbing = False
+        self._pan_point = None
+        self._pan_button = None
         self.safe_area = False
         self.grid = False
         self._path = None
@@ -70,25 +79,51 @@ class Viewer(QGraphicsView):
 
     def mousePressEvent(self, event):
         point = self.mapToScene(event.position().toPoint())
-        if event.button() == Qt.MouseButton.LeftButton and self.annotate:
+        left = event.button() == Qt.MouseButton.LeftButton
+        modifiers = event.modifiers()
+        if event.button() == Qt.MouseButton.MiddleButton or (left and modifiers == Qt.KeyboardModifier.AltModifier):
+            self._pan_point = event.position()
+            self._pan_button = event.button()
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+        elif left and self.annotate:
             self._points = [[point.x(), point.y()]]
             self._path = QPainterPath(point)
             self._path_item = self.scene().addPath(self._path, QPen(QColor('#ffb454'), 2))
             self._marks.append(self._path_item)
             event.accept()
-        elif (event.button() == Qt.MouseButton.LeftButton
+        elif (left
               and self.wipe_mode in ('와이프', '가로 와이프', '4분할')
-              and event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+              and modifiers & Qt.KeyboardModifier.ShiftModifier):
             self._wiping = True
             self.move_wipe(point)
+            event.accept()
+        elif left and modifiers == Qt.KeyboardModifier.NoModifier and not self.item.pixmap().isNull():
+            self._scrub_origin = event.position()
+            self._scrub_width = max(1, self.viewport().width())
             event.accept()
         else:
             super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
         p = self.mapToScene(event.position().toPoint())
-        self.pixel.emit(int(p.x()), int(p.y()))
-        if self._wiping:
+        if self._pan_point is not None and event.buttons() & self._pan_button:
+            movement = event.position() - self._pan_point
+            self._pan_point = event.position()
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - round(movement.x()))
+            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - round(movement.y()))
+            event.accept()
+        elif self._scrub_origin is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            movement = event.position() - self._scrub_origin
+            if (not self._scrubbing and abs(movement.x()) >= self.scrub_threshold
+                    and abs(movement.x()) >= 1.5 * abs(movement.y())):
+                self._scrubbing = True
+                self.viewport().setCursor(Qt.CursorShape.SizeHorCursor)
+                self.scrub_started.emit()
+            if self._scrubbing:
+                self.scrub_moved.emit(movement.x() / self._scrub_width)
+            event.accept()
+        elif self._wiping:
             self.move_wipe(p)
             event.accept()
         elif self._path is not None:
@@ -97,18 +132,48 @@ class Viewer(QGraphicsView):
             self._path_item.setPath(self._path)
             event.accept()
         else:
+            self.pixel.emit(int(p.x()), int(p.y()))
             super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if self._wiping:
+        left = event.button() == Qt.MouseButton.LeftButton
+        if event.button() == self._pan_button:
+            self._pan_point = self._pan_button = None
+            self.viewport().unsetCursor()
+            event.accept()
+        elif left and self._scrub_origin is not None:
+            fraction = (event.position().x() - self._scrub_origin.x()) / self._scrub_width
+            scrubbing = self._scrubbing
+            self.reset_scrub()
+            if scrubbing:
+                self.scrub_finished.emit(fraction)
+            event.accept()
+        elif left and self._wiping:
             self._wiping = False
             event.accept()
-        elif self._path is not None:
+        elif left and self._path is not None:
             self.stroke_finished.emit(self._points)
             self._path = None
             event.accept()
         else:
             super().mouseReleaseEvent(event)
+
+    def reset_scrub(self):
+        self._scrub_origin = None
+        self._scrubbing = False
+        self.viewport().unsetCursor()
+
+    def viewportEvent(self, event):
+        if event.type() in (QEvent.Type.UngrabMouse, QEvent.Type.Hide):
+            if self._scrub_origin is not None:
+                scrubbing = self._scrubbing
+                self.reset_scrub()
+                if scrubbing:
+                    self.scrub_cancelled.emit()
+            if self._pan_point is not None:
+                self._pan_point = self._pan_button = None
+                self.viewport().unsetCursor()
+        return super().viewportEvent(event)
 
     def move_wipe(self, point):
         self.wipe_changed.emit(point.x() / max(1, self.item.pixmap().width()),

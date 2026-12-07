@@ -87,7 +87,7 @@ public partial class MainWindow
     {
         if (!IsVisible || suHiddenToTray || Keyboard.Modifiers != ModifierKeys.None ||
             e.StagingItem.Input is not KeyEventArgs { RoutedEvent: var routedEvent, Key: Key.Tab } key ||
-            routedEvent != Keyboard.PreviewKeyDownEvent || !IsVfxShortcutTarget())
+            routedEvent != Keyboard.PreviewKeyDownEvent || !IsVfxShortcutTarget(key))
             return;
 
         // 재생 화면의 기존 Tab 처리보다 먼저 모드를 전환합니다.
@@ -96,14 +96,14 @@ public partial class MainWindow
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(ToggleVfxMode));
     }
 
-    bool IsVfxShortcutTarget()
+    bool IsVfxShortcutTarget(KeyEventArgs key)
     {
-        if (!(IsActive || focusSurface?.IsActive == true || focusOverlay?.IsActive == true) ||
+        if (!(IsActive || focusSurface?.IsActive == true || focusOverlay?.IsActive == true || IsPlaybackForeground()) ||
             MediaElement.HasFullAreaPanel)
             return false;
-        var focus = Keyboard.FocusedElement as DependencyObject;
+        var focus = key.OriginalSource as DependencyObject ?? Keyboard.FocusedElement as DependencyObject;
         if (focus == null) return true;
-        var window = Window.GetWindow(focus);
+        var window = focus as Window ?? Window.GetWindow(focus);
         if (window == null ||
             (!ReferenceEquals(window, this) && !ReferenceEquals(window, focusSurface) && !ReferenceEquals(window, focusOverlay)))
             return false;
@@ -146,6 +146,7 @@ public partial class MainWindow
         var cancellation = transition.Token;
         bool keepResident = false;
         bool closeRequested = false;
+        bool restoreForeground = false;
         int? returnPosition = null;
         string? error = null;
         try
@@ -165,14 +166,14 @@ public partial class MainWindow
                 ? (startup.Position ?? 0) / 1000.0
                 : Player.CanPlay ? Math.Max(0, Player.CurTime) / (double)TimeSpan.TicksPerSecond : 0;
             var startupTime = Stopwatch.StartNew();
-            string requestId = await WriteVfxRequestAsync(source, positionSeconds, cancellation);
+            string requestId = await WriteVfxRequestAsync(source, positionSeconds, startHidden, cancellation);
             bool reused = vfxProcess is { HasExited: false };
             var process = GetOrStartVfxProcess();
             int? readyPid = await WaitForVfxStartupAsync(process, readyFile, requestId, startupTime, cancellation);
             if (readyPid == null && reused)
             {
                 // 상주 창의 대기 종료가 재진입과 겹친 경우 새 프로세스로 한 번 다시 요청합니다.
-                requestId = await WriteVfxRequestAsync(source, positionSeconds, cancellation);
+                requestId = await WriteVfxRequestAsync(source, positionSeconds, startHidden, cancellation);
                 process = GetOrStartVfxProcess();
                 readyPid = await WaitForVfxStartupAsync(process, readyFile, requestId, startupTime, cancellation);
             }
@@ -184,8 +185,9 @@ public partial class MainWindow
             VfxStatusOverlay.Visibility = Visibility.Collapsed;
             vfxHostHidden = true;
             vfxWindowPid = readyPid.Value;
+            // 현재 영상 창에 있는 foreground 권한을 숨기기 전에 VFX 창으로 넘깁니다.
+            if (IsPlaybackForeground()) FocusVfxMode();
             if (IsVisible) Hide();
-            FocusVfxMode();
             App.Instance.RememberVfxMode(true);
             using var result = await WaitForVfxReturnAsync(process, returnFile, requestId, cancellation);
             if (result == null)
@@ -199,8 +201,9 @@ public partial class MainWindow
                 {
                     keepResident = true;
                     closeRequested = action == "close";
+                    restoreForeground = !closeRequested &&
+                        reply.TryGetProperty("restoreForeground", out var foreground) && foreground.ValueKind == JsonValueKind.True;
                     returnPosition = ReadVfxReturnPosition(reply, source);
-                    App.Instance.RememberVfxMode(closeRequested);
                 }
                 else
                     error = "VFX 모드의 종료 상태를 확인할 수 없습니다.";
@@ -231,13 +234,15 @@ public partial class MainWindow
             vfxWindowPid = 0;
             try
             {
-                if (!vfxDisposed) await CompleteVfxTransitionAsync(restoreWindow, closeRequested, returnPosition, error);
+                if (!vfxDisposed) await CompleteVfxTransitionAsync(restoreWindow, keepResident, closeRequested,
+                    restoreForeground, returnPosition, error);
             }
             finally { vfxResumePlayback = false; }
         }
     }
 
-    async Task CompleteVfxTransitionAsync(bool restoreWindow, bool closeRequested, int? returnPosition, string? error)
+    async Task CompleteVfxTransitionAsync(bool restoreWindow, bool returned, bool closeRequested, bool restoreForeground,
+        int? returnPosition, string? error)
     {
         VfxModeCheck.IsChecked = false;
         VfxStatusOverlay.Visibility = Visibility.Collapsed;
@@ -247,6 +252,7 @@ public partial class MainWindow
             Math.Abs(Player.CurTime / TimeSpan.TicksPerMillisecond - position) > 1;
         if (closeRequested)
         {
+            App.Instance.RememberVfxMode(true);
             if (seek) Player.SeekAccurate(returnPosition!.Value);
             vfxRestorePending = true;
             Close();
@@ -255,9 +261,18 @@ public partial class MainWindow
         }
         if (restoreWindow)
         {
-            Show();
-            Activate();
+            // Qt가 사용자 입력으로 전환한 경우에만 foreground 활성화를 요청합니다.
+            bool activateOnShow = ShowActivated;
+            ShowActivated = false;
+            try { Show(); }
+            finally { ShowActivated = activateOnShow; }
+            if (restoreForeground)
+            {
+                Activate();
+                MediaElement.FocusPlayback(restoreModeFocus: true);
+            }
         }
+        if (returned && !closeRequested) App.Instance.RememberVfxMode(false);
         if (error != null && !suHiddenToTray) ShowVfxStatus(error, loading: false);
         if (vfxDeferredVideo is { } pending)
         {
@@ -275,7 +290,7 @@ public partial class MainWindow
             }
             else if (vfxResumePlayback) Player.Play();
         }
-        if (IsVisible) MediaElement.FocusPlayback();
+        if (IsVisible) MediaElement.FocusPlayback(restoreModeFocus: restoreForeground);
     }
 
     Process GetOrStartVfxProcess()
@@ -288,11 +303,11 @@ public partial class MainWindow
             ?? throw new InvalidOperationException("VFX process failed to start.");
     }
 
-    async Task<string> WriteVfxRequestAsync(string? source, double positionSeconds, CancellationToken cancellation)
+    async Task<string> WriteVfxRequestAsync(string? source, double positionSeconds, bool activateOnShow, CancellationToken cancellation)
     {
         string requestId = Guid.NewGuid().ToString("N");
         string file = Path.Combine(vfxSessionDirectory, "request.json");
-        string json = JsonSerializer.Serialize(new { requestId, source, positionSeconds, ownerPid = Environment.ProcessId });
+        string json = JsonSerializer.Serialize(new { requestId, source, positionSeconds, ownerPid = Environment.ProcessId, activateOnShow });
         for (int attempt = 0; ; attempt++)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -462,6 +477,13 @@ public partial class MainWindow
         if (!vfxHostHidden) vfxTransition?.Cancel();
     }
 
+    bool IsPlaybackForeground()
+    {
+        nint foreground = GetForegroundWindow();
+        return foreground != 0 && (foreground == windowSource?.Handle ||
+            foreground == MediaElement.Host.SurfaceHandle || foreground == MediaElement.Host.OverlayHandle);
+    }
+
     bool FocusVfxMode()
     {
         if (!vfxHostHidden || vfxProcess == null) return false;
@@ -524,4 +546,5 @@ public partial class MainWindow
     [DllImport("user32.dll")] static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(nint hwnd, int command);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32.dll")] static extern nint GetForegroundWindow();
 }

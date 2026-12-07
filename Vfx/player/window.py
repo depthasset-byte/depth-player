@@ -101,6 +101,13 @@ class PlayerWindow(QMainWindow):
         self.pool.setMaxThreadCount(1)
         self.frame, self.first, self.last = 1, 1, 48
         self.direction, self.playing = 1, False
+        self.scrub_origin = None
+        self.scrub_target = None
+        self.scrub_direction = None
+        self.scrub_timer = QTimer(self)
+        self.scrub_timer.setSingleShot(True)
+        self.scrub_timer.setInterval(50)
+        self.scrub_timer.timeout.connect(self.preview_scrub_frame)
         self.busy, self.pending = False, False
         self.serial = 0
         self.rendered_serial = -1
@@ -151,6 +158,7 @@ class PlayerWindow(QMainWindow):
 
     def prepare_host_exit(self):
         self.returning = True
+        self.end_viewer_scrub()
         self.stop()
         self.pending = False
         self.watch_timer.stop()
@@ -255,16 +263,21 @@ class PlayerWindow(QMainWindow):
         tools.addWidget(self.global_gamma)
         tools.addStretch()
         tools.addWidget(self.button('OCIO 설정', self.open_ocio))
-        tools.addWidget(self.button('화면 맞춤', self.fit_view, 'F8 · 휠로 확대, 드래그로 이동'))
+        tools.addWidget(self.button('화면 맞춤', self.fit_view, 'F8 · 휠로 확대 · Alt+드래그로 화면 이동'))
         tools.addWidget(self.button('1:1', self.one_to_one))
         self.draw_button = self.button('펜', self.toggle_pen, '현재 프레임에 주석 그리기', True)
         tools.addWidget(self.draw_button)
         tools.addWidget(self.button('주석 지우기', self.clear_annotations))
         layout.addLayout(tools)
         self.viewer = Viewer()
+        self.viewer.setToolTip('좌우 드래그로 프레임 이동 · 가운데 버튼 또는 Alt+드래그로 화면 이동')
         self.viewer.pixel.connect(self.pixel_probe)
         self.viewer.stroke_finished.connect(self.add_annotation)
         self.viewer.wipe_changed.connect(self.move_wipe)
+        self.viewer.scrub_started.connect(self.start_viewer_scrub)
+        self.viewer.scrub_moved.connect(self.move_viewer_scrub)
+        self.viewer.scrub_finished.connect(self.end_viewer_scrub)
+        self.viewer.scrub_cancelled.connect(self.end_viewer_scrub)
         layout.addWidget(self.viewer, 1)
         self.pixel_label = QLabel('좌표 —  |  장면 선형 RGBA —')
         self.pixel_label.setStyleSheet('color:#8c9bb0;font-family:Consolas;padding:4px;')
@@ -728,6 +741,45 @@ class PlayerWindow(QMainWindow):
         self.timecode.setText(f'{f//(fps*3600):02}:{f//(fps*60)%60:02}:{f//fps%60:02}:{f%fps:02}')
         self.update_timeline()
         self.request_render()
+
+    def start_viewer_scrub(self):
+        if not self.layers or self.returning:
+            return
+        self.scrub_origin = self.frame
+        self.scrub_direction = self.direction if self.playing else None
+        self.stop()
+
+    def move_viewer_scrub(self, fraction):
+        if self.scrub_origin is None:
+            return
+        frame = self.scrub_origin + round(fraction * (self.last - self.first))
+        self.scrub_target = min(self.last, max(self.first, frame))
+        if self.scrub_target != self.frame and not self.scrub_timer.isActive():
+            self.preview_scrub_frame()
+
+    def preview_scrub_frame(self):
+        if self.scrub_target is None or self.scrub_target == self.frame:
+            return
+        if self.busy:
+            self.scrub_timer.start()
+        else:
+            self.seek(self.scrub_target)
+
+    def end_viewer_scrub(self, fraction=None):
+        if self.scrub_origin is None:
+            return
+        self.scrub_timer.stop()
+        direction = self.scrub_direction
+        if fraction is not None and not self.returning:
+            frame = self.scrub_origin + round(fraction * (self.last - self.first))
+            frame = min(self.last, max(self.first, frame))
+            if frame != self.frame:
+                self.seek(frame)
+        self.scrub_origin = self.scrub_target = self.scrub_direction = None
+        if direction is not None and not self.returning:
+            start, end = self.work_in.value(), self.work_out.value()
+            if start <= self.frame <= end and self.frame != (end if direction > 0 else start):
+                self.play(direction, toggle=False)
 
     def step(self, delta):
         self.stop()

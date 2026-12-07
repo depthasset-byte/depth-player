@@ -143,6 +143,76 @@ def wait(app,predicate,timeout=15):
     app.processEvents()
 
 
+def test_viewer_drag_seeks_but_keeps_wipe_and_pan(app, tmp_path):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from player.window import PlayerWindow
+
+    for number in range(1001, 1010):
+        png(tmp_path / f'drag.{number}.png')
+    window = PlayerWindow()
+    window.show()
+    window.add_files([str(tmp_path / 'drag.1001.png')])
+    window.seek(1005)
+    wait(app, lambda: not window.busy)
+    viewer = window.viewer
+    area = viewer.viewport()
+    origin = QPoint(area.width() // 2, area.height() // 2)
+    delta = QPoint(area.width() // 4, 0)
+    left = Qt.MouseButton.LeftButton
+    none = Qt.KeyboardModifier.NoModifier
+
+    QTest.mousePress(area, left, none, origin)
+    QTest.mouseMove(area, origin + delta)
+    wait(app, lambda: window.frame == 1007 and not window.busy, timeout=3)
+    QTest.mouseRelease(area, left, none, origin + delta * 2)
+    wait(app, lambda: window.frame == 1009 and not window.busy)
+    assert not window.playing
+
+    QTest.mousePress(area, left, none, origin)
+    QTest.mouseMove(area, origin - delta)
+    QTest.mouseRelease(area, left, none, origin - delta)
+    wait(app, lambda: window.frame == 1007 and not window.busy)
+
+    QTest.mousePress(area, left, none, origin)
+    QTest.mouseMove(area, origin + QPoint(8, 90))
+    QTest.mouseRelease(area, left, none, origin + QPoint(8, 90))
+    assert window.frame == 1007
+
+    window.fps.setValue(1)
+    window.play(-1)
+    QTest.mousePress(area, left, none, origin)
+    QTest.mouseMove(area, origin - delta)
+    assert not window.playing
+    QTest.mouseRelease(area, left, none, origin - delta)
+    assert window.playing and window.direction == -1
+    window.stop()
+    wait(app, lambda: window.frame == 1005 and not window.busy)
+
+    window.compare.setCurrentText('와이프')
+    wait(app, lambda: not window.busy)
+    shift = Qt.KeyboardModifier.ShiftModifier
+    QTest.mousePress(area, left, shift, origin)
+    QTest.mouseMove(area, origin + delta)
+    QTest.mouseRelease(area, left, shift, origin + delta)
+    assert window.frame == 1005
+    assert window.view.wipe > 0.5
+
+    viewer.zoom(2)
+    scroll = viewer.horizontalScrollBar()
+    scroll.setValue((scroll.minimum() + scroll.maximum()) // 2)
+    before = scroll.value()
+    middle = Qt.MouseButton.MiddleButton
+    QTest.mousePress(area, middle, none, origin)
+    QTest.mouseMove(area, origin + QPoint(45, 0))
+    QTest.mouseRelease(area, middle, none, origin + QPoint(45, 0))
+    assert scroll.value() < before
+    assert window.frame == 1005
+    wait(app, lambda: not window.busy)
+    window.dirty = False
+    window.close()
+
+
 def test_gui_render_save_reload_and_export(app,tmp_path,monkeypatch):
     from player.window import PlayerWindow,QFileDialog,QInputDialog
     w=PlayerWindow();w.show()
