@@ -1,0 +1,323 @@
+from __future__ import annotations
+
+import math
+import re
+import threading
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import av
+import numpy as np
+import OpenImageIO as oiio
+from av.video.reformatter import ColorRange, ColorTrc
+
+VIDEO = {'.mov', '.mp4', '.mkv', '.avi', '.mxf', '.webm', '.m4v'}
+IMAGES = {'.exr', '.dpx', '.cin', '.hdr', '.tif', '.tiff', '.png', '.jpg', '.jpeg', '.tga', '.bmp', '.sgi', '.pic', '.webp'}
+
+
+def sequence_pattern(path: Path) -> tuple[re.Pattern[str], int] | None:
+    match = re.fullmatch(r'(.*?)(-?\d+)(\.[^.]+)', path.name)
+    if match is None:
+        return None
+    prefix, digits, suffix = match.groups()
+    if digits.startswith('-') and prefix and prefix[-1] not in '._- ':
+        # A hyphen directly after a shot name is normally a separator.
+        prefix += '-'
+        digits = digits[1:]
+    pattern = re.compile(re.escape(prefix) + r'(-?\d+)' + re.escape(suffix), re.IGNORECASE)
+    return pattern, len(digits.lstrip('-'))
+
+
+def scan_sequence(path: Path) -> dict[int, str]:
+    spec = sequence_pattern(path)
+    if spec is None:
+        return {}
+    pattern, padding = spec
+    frames = {}
+    for child in sorted(path.parent.iterdir(), key=lambda item: (item.name.casefold(), item.name)):
+        match = pattern.fullmatch(child.name)
+        if match and len(match[1].lstrip('-')) == padding and child.is_file():
+            frames[int(match[1])] = str(child)
+    return frames
+
+
+def image_windows(spec) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int]]:
+    data_window = (spec.x, spec.y, spec.width, spec.height)
+    if spec.full_width > 0 and spec.full_height > 0:
+        return data_window, (spec.full_x, spec.full_y, spec.full_width, spec.full_height)
+    return data_window, data_window
+
+
+@dataclass
+class Source:
+    path: str
+    kind: str
+    first: int = 1
+    last: int = 1
+    fps: float = 24.0
+    files: dict[int, str] = field(default_factory=dict)
+    width: int = 0
+    height: int = 0
+    channels: list[str] = field(default_factory=list)
+    parts: list[str] = field(default_factory=list)
+    metadata: dict = field(default_factory=dict)
+
+    @classmethod
+    def open(cls, filename: str, sequence: bool = True) -> Source:
+        p = Path(filename).resolve()
+        if not p.is_file():
+            raise FileNotFoundError(str(p))
+        s = cls(str(p), 'video' if p.suffix.lower() in VIDEO else 'image')
+        if s.kind == 'video':
+            with av.open(str(p)) as c:
+                if not c.streams.video:
+                    raise ValueError(f'동영상 스트림이 없습니다: {p}')
+                stream = c.streams.video[0]
+                s.fps = float(stream.average_rate or stream.guessed_rate or 24)
+                tags = {key.upper(): value for key, value in stream.metadata.items()}
+                tagged_count = tags.get('NUMBER_OF_FRAMES', '')
+                indexed_count = stream.frames or (int(tagged_count) if tagged_count.isdecimal() else 0)
+                count = indexed_count
+                if not count and stream.duration and stream.time_base:
+                    count = math.ceil(float(stream.duration * stream.time_base) * s.fps)
+                if not count and c.duration:
+                    count = math.ceil(c.duration / av.time_base * s.fps)
+                s.last = max(1, count)
+                s.width, s.height = stream.width, stream.height
+                s.channels = ['R', 'G', 'B']
+                s.metadata = {**dict(c.metadata), **dict(stream.metadata), 'codec': stream.codec_context.name,
+                              'audio': bool(c.streams.audio), 'frame_count_from_index': bool(indexed_count)}
+                pixel_format = stream.codec_context.format
+                if pixel_format:
+                    s.metadata['pixel_format'] = pixel_format.name
+                    s.metadata['component_bits'] = max((part.bits for part in pixel_format.components), default=8)
+                    if any(part.is_alpha for part in pixel_format.components):
+                        s.channels.append('A')
+        else:
+            if p.suffix.lower() not in IMAGES:
+                raise ValueError(f'지원하지 않는 파일 형식: {p.suffix}')
+            files = scan_sequence(p) if sequence else {}
+            if files:
+                s.kind = 'sequence'
+                s.files = files
+                s.first, s.last = min(files), max(files)
+            else:
+                s.files = {1: str(p)}
+            inp = oiio.ImageInput.open(str(p))
+            if not inp:
+                raise ValueError(oiio.geterror() or f'이미지를 열 수 없습니다: {p}')
+            try:
+                spec = inp.spec()
+                _, (_, _, s.width, s.height) = image_windows(spec)
+                s.channels = list(spec.channelnames)
+                s.metadata = {a.name: str(a.value) for a in spec.extra_attribs}
+                index = 0
+                while inp.seek_subimage(index, 0):
+                    s.parts.append(inp.spec().get_string_attribute('oiio:subimagename') or f'파트 {index}')
+                    index += 1
+            finally:
+                inp.close()
+        return s
+
+    def rescan(self) -> bool:
+        if self.kind != 'sequence':
+            return False
+        files = scan_sequence(Path(self.path))
+        if files == self.files:
+            return False
+        self.files = files
+        if files:
+            self.first, self.last = min(files), max(files)
+        return True
+
+    def filename(self, frame: int) -> str | None:
+        return self.files.get(frame) if self.kind == 'sequence' else self.path
+
+
+@dataclass
+class Pixels:
+    data: np.ndarray
+    names: list[str]
+    linear: bool
+    key: tuple = ()
+    data_window: tuple[int, int, int, int] | None = None
+    display_window: tuple[int, int, int, int] | None = None
+
+    def in_display_window(self, image: np.ndarray) -> np.ndarray:
+        if self.data_window is None or self.display_window is None or self.data_window == self.display_window:
+            return image
+        data_x, data_y, width, height = self.data_window
+        display_x, display_y, display_width, display_height = self.display_window
+        left, top = max(data_x, display_x), max(data_y, display_y)
+        right = min(data_x + width, display_x + display_width)
+        bottom = min(data_y + height, display_y + display_height)
+        canvas = np.zeros((display_height, display_width, *image.shape[2:]), dtype=image.dtype)
+        if left < right and top < bottom:
+            canvas[top-display_y:bottom-display_y, left-display_x:right-display_x] = image[
+                top-data_y:bottom-data_y, left-data_x:right-data_x]
+        return canvas
+
+
+class _MovieDecoder:
+    """Tracks decoded frame ordinals, including clips with irregular PTS."""
+
+    def __init__(self, path: str, revision: tuple):
+        self.path = path
+        self.revision = revision
+        self.anchors: dict[int, int] = {}
+        self.key_ordinals: dict[int, int] = {}
+        self.duplicate_timestamps: set[int] = set()
+        self._open()
+
+    def _open(self):
+        self.container = av.open(self.path)
+        self.stream = self.container.streams.video[0]
+        self.stream.thread_type = 'AUTO'
+        self.iterator = iter(self.container.decode(self.stream))
+        self.ordinal = 0
+        self.frame = None
+
+    def close(self):
+        self.container.close()
+
+    def _rewind_to(self, target: int):
+        anchor = max((ordinal for ordinal, timestamp in self.anchors.items()
+                      if ordinal <= target and timestamp not in self.duplicate_timestamps), default=0)
+        if anchor:
+            timestamp = self.anchors[anchor]
+            try:
+                self.container.seek(timestamp, stream=self.stream, backward=True)
+                self.iterator = iter(self.container.decode(self.stream))
+                for frame in self.iterator:
+                    if frame.pts == timestamp and frame.key_frame:
+                        self.ordinal, self.frame = anchor, frame
+                        return
+                    if frame.pts is not None and frame.pts > timestamp:
+                        break
+            except av.FFmpegError:
+                pass
+        self.close()
+        self._open()
+
+    def read(self, target: int):
+        if target < self.ordinal:
+            self._rewind_to(target)
+        while self.ordinal < target:
+            item = next(self.iterator, None)
+            if item is None:
+                raise ValueError(f'동영상 프레임 디코딩 실패: {target}')
+            self.ordinal += 1
+            self.frame = item
+            if item.key_frame and item.pts is not None:
+                self.anchors[self.ordinal] = item.pts
+                if self.key_ordinals.setdefault(item.pts, self.ordinal) != self.ordinal:
+                    self.duplicate_timestamps.add(item.pts)
+        return self.frame
+
+
+class Decoder:
+    """원본 float32 프레임을 보관하는 크기 제한 LRU. 디코딩은 작업 스레드에서 실행한다."""
+    def __init__(self, limit_mb=512):
+        self.limit = int(limit_mb * 1024 ** 2)
+        self.cache: OrderedDict[tuple, Pixels] = OrderedDict()
+        self.bytes = 0
+        self.hits = 0
+        self.misses = 0
+        self.lock = threading.RLock()
+        self.videos = {}
+
+    def clear(self):
+        with self.lock:
+            self.cache.clear()
+            self.bytes = 0
+            for state in self.videos.values():
+                state.close()
+            self.videos.clear()
+
+    def get(self, source: Source, frame: int, part=0) -> Pixels | None:
+        filename = source.filename(frame)
+        if not filename or (source.kind != 'image' and not source.first <= frame <= source.last):
+            return None
+        try:
+            stat = Path(filename).stat()
+        except FileNotFoundError:
+            if source.kind == 'sequence':
+                return None
+            raise
+        key = (filename, frame if source.kind == 'video' else 0, part, stat.st_mtime_ns, stat.st_size)
+        with self.lock:
+            if key in self.cache:
+                self.hits += 1
+                self.cache.move_to_end(key)
+                return self.cache[key]
+            self.misses += 1
+            if source.kind == 'video':
+                value = self._video(source, frame, key[-2:])
+            else:
+                inp = oiio.ImageInput.open(filename)
+                if not inp:
+                    raise ValueError(oiio.geterror() or filename)
+                try:
+                    if not inp.seek_subimage(part, 0):
+                        raise ValueError(f'EXR 파트 {part}를 읽을 수 없습니다.')
+                    spec = inp.spec()
+                    data = inp.read_image(format=oiio.FLOAT)
+                    if data is None:
+                        raise ValueError(inp.geterror())
+                    data = np.asarray(data, dtype=np.float32)
+                    if data.ndim == 2:
+                        data = data[:, :, None]
+                    space = spec.get_string_attribute('oiio:ColorSpace').casefold()
+                    linear = space == 'linear' or (space != 'srgb' and Path(filename).suffix.lower() in {'.exr', '.hdr'})
+                    data_window, display_window = image_windows(spec)
+                    value = Pixels(data, list(spec.channelnames), linear,
+                                   data_window=data_window, display_window=display_window)
+                finally:
+                    inp.close()
+            value.key = key
+            if value.data.nbytes <= self.limit:
+                while self.cache and self.bytes + value.data.nbytes > self.limit:
+                    self.bytes -= self.cache.popitem(last=False)[1].data.nbytes
+                self.cache[key] = value
+                self.bytes += value.data.nbytes
+            return value
+
+    def _video(self, source: Source, frame: int, revision: tuple) -> Pixels:
+        state = self.videos.get(source.path)
+        if state is None or state.revision != revision:
+            if state is not None:
+                self.videos.pop(source.path).close()
+            state = _MovieDecoder(source.path, revision)
+            self.videos[source.path] = state
+        decoded = state.read(frame)
+        components = decoded.format.components
+        bits = max((component.bits for component in components), default=8)
+        alpha = any(component.is_alpha for component in components)
+        names = ['R', 'G', 'B', 'A'] if alpha else ['R', 'G', 'B']
+        if bits > 8:
+            pixel_format, peak = ('rgba64le' if alpha else 'rgb48le'), 65535
+        else:
+            pixel_format, peak = ('rgba' if alpha else 'rgb24'), 255
+        if not decoded.format.is_rgb and decoded.color_range in (ColorRange.MPEG, ColorRange.JPEG):
+            image = decoded.to_ndarray(format=pixel_format, src_color_range=ColorRange(decoded.color_range),
+                                       dst_color_range=ColorRange.JPEG)
+        else:
+            image = decoded.to_ndarray(format=pixel_format)
+        source.metadata['decoded_component_bits'] = bits
+        return Pixels(image.astype(np.float32) / peak, names, decoded.color_trc == ColorTrc.LINEAR)
+
+
+def rgb_channels(pixels: Pixels, group='') -> np.ndarray:
+    data, names = pixels.data, pixels.names
+    if not group and names==['R','G','B','A']:
+        return data
+    lookup = {n.lower(): i for i, n in enumerate(names)}
+    channels = []
+    for channel in ('r', 'g', 'b'):
+        name = f'{group}.{channel}' if group else channel
+        index = lookup.get(name.lower())
+        channels.append(data[:, :, index] if index is not None else data[:, :, 0])
+    alpha_name = f'{group}.a' if group else 'a'
+    alpha = data[:, :, lookup[alpha_name.lower()]] if alpha_name.lower() in lookup else np.ones(data.shape[:2], np.float32)
+    return np.stack([*channels, alpha], axis=-1)

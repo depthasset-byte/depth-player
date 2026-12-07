@@ -1,0 +1,130 @@
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import QToolTip
+
+
+def install_menus(w):
+    def add(title, entries):
+        menu = w.menuBar().addMenu(title)
+        for name, callback, keys in entries:
+            w.action(menu, name, callback, keys)
+
+    add('파일', [
+        ('구성 열기', w.load_project, 'Ctrl+O'),
+        ('시퀀스·동영상 추가', w.open_files, 'Ctrl+L'),
+        ('단일 이미지 추가', lambda: w.open_files(sequence=False), None),
+        ('텍스트 레이어 추가', w.add_text, 'Ctrl+T'),
+        ('구성 저장', w.save_project, 'Ctrl+S'),
+        ('구성 다른 이름으로 저장', lambda: w.save_project(True), 'Ctrl+Shift+S'),
+        ('현재 프레임 PNG 저장', w.save_frame, 'Ctrl+E'),
+        ('작업 구간 내보내기', w.export_range, 'Ctrl+Shift+E'),
+        ('선택 레이어 프레임 복사', w.copy_layer_frame, 'Ctrl+C'),
+        ('클립보드에 검수 화면 복사', w.copy_frame, 'Ctrl+Alt+C'),
+        ('클립보드에서 레이어 추가', w.paste_layer, 'Ctrl+V'),
+        ('클립보드에서 단일 이미지 추가', lambda: w.paste_layer(still=True), 'Ctrl+Shift+V'),
+        ('클립보드 이미지 붙이기', lambda: w.paste_layer(image_only=True), 'Ctrl+Alt+V'),
+        ('프레임 모아보기 PNG 저장', w.contact_sheet, None),
+        ('소스 폴더 열기', w.reveal_source, None),
+    ])
+    add('레이어', [
+        ('실행 취소', lambda: w.restore_edit(w.undo_stack, w.redo_stack), 'Ctrl+Z'),
+        ('다시 실행', lambda: w.restore_edit(w.redo_stack, w.undo_stack), 'Ctrl+Shift+Z'),
+        ('전체 레이어 선택', w.layer_list.selectAll, 'Ctrl+A'),
+        ('레이어 선택 해제', w.clear_layer_selection, ('Ctrl+D', 'Alt+D', 'Esc')),
+        ('선택 레이어 삭제', w.remove_layer, 'Ctrl+Delete'),
+        ('레이어 복제', w.duplicate_layer, 'Shift+D'),
+        ('현재 프레임에서 레이어 분할', lambda: w.duplicate_layer(split=True), 'Ctrl+Shift+D'),
+        ('한 단계 위로', lambda: w.move_layer(-1), ('Shift+PgUp', 'Alt+Up')),
+        ('한 단계 아래로', lambda: w.move_layer(1), ('Shift+PgDown', 'Alt+Down')),
+        ('맨 위로', lambda: w.move_layer(-1, to_end=True), 'Shift+Home'),
+        ('맨 아래로', lambda: w.move_layer(1, to_end=True), 'Shift+End'),
+        ('선택 레이어 표시 반전', lambda: w.toggle_layers('visible'), 'V'),
+        ('전체 레이어 표시 반전', lambda: w.toggle_layers('visible', all_layers=True), 'Shift+V'),
+        ('일반 / 차이 합성', lambda: w.toggle_layers('blend'), 'D'),
+        ('선택 레이어 색 보정 전환', lambda: w.toggle_layers('color_correction'), 'C'),
+        ('전체 레이어 색 보정 전환', lambda: w.toggle_layers('color_correction', all_layers=True), 'Shift+C'),
+        ('좌우 반전', lambda: w.toggle_layers('flip_x'), ('M', 'Ctrl+F')),
+        ('상하 반전', lambda: w.toggle_layers('flip_y'), ('Shift+M', 'Shift+F')),
+        ('레이어 위치 초기화', lambda: w.position_layer(reset=True), 'Ctrl+Num+5'),
+        ('레이어 왼쪽 이동', lambda: w.position_layer(-1, 0), 'Shift+Left'),
+        ('레이어 오른쪽 이동', lambda: w.position_layer(1, 0), 'Shift+Right'),
+        ('레이어 위로 이동', lambda: w.position_layer(0, -1), 'Shift+Up'),
+        ('레이어 아래로 이동', lambda: w.position_layer(0, 1), 'Shift+Down'),
+        ('레이어 절반 너비 왼쪽 이동', lambda: w.position_layer(-1, 0, half=True), 'Ctrl+Shift+Left'),
+        ('레이어 절반 너비 오른쪽 이동', lambda: w.position_layer(1, 0, half=True), 'Ctrl+Shift+Right'),
+        ('레이어 절반 높이 위로 이동', lambda: w.position_layer(0, -1, half=True), 'Ctrl+Shift+Up'),
+        ('레이어 절반 높이 아래로 이동', lambda: w.position_layer(0, 1, half=True), 'Ctrl+Shift+Down'),
+        ('크롭 설정', w.set_crop, 'Ctrl+K'),
+        ('색 보정 초기화', w.reset_grade, None),
+        ('현재 레이어 다시 읽기', lambda: w.reload_sources(w.selected_layers(), force=True), 'U'),
+        ('변경된 소스 읽기', w.reload_sources, 'Shift+U'),
+        ('전체 소스 다시 읽기', lambda: w.reload_sources(force=True), 'F5'),
+        ('변경 자동 감지 전환', w.auto_update.toggle, 'Ctrl+Shift+U'),
+        ('이전 단일 이미지', lambda: w.adjacent_image(-1), 'F3'),
+        ('다음 단일 이미지', lambda: w.adjacent_image(1), 'F4'),
+    ])
+    add('재생', [
+        ('재생 / 일시 정지', w.toggle_playback, ('Space', 'Return', 'Enter')),
+        ('정방향 재생', lambda: w.play(1, toggle=False), ('Up', 'L')),
+        ('역방향 재생', lambda: w.play(-1, toggle=False), (',', 'J')),
+        ('정지', w.stop, 'K'),
+        ('이전 프레임', lambda: w.step(-1), 'Left'),
+        ('다음 프레임', lambda: w.step(1), 'Right'),
+        ('10프레임 뒤로', lambda: w.step(-10), 'Shift+K'),
+        ('10프레임 앞으로', lambda: w.step(10), 'Shift+L'),
+        ('작업 시작으로 이동', lambda: w.seek(w.work_in.value()), 'Home'),
+        ('작업 끝으로 이동', lambda: w.seek(w.work_out.value()), 'End'),
+        ('현재 위치를 작업 시작으로', lambda: w.set_work_edge(True), 'Alt+Home'),
+        ('현재 위치를 작업 끝으로', lambda: w.set_work_edge(False), 'Alt+End'),
+        ('레이어 시작으로 이동', lambda: w.seek_layer_edge(True), 'I'),
+        ('레이어 끝으로 이동', lambda: w.seek_layer_edge(False), 'O'),
+        ('레이어 시작 트림', lambda: w.trim_layer(True), ('Shift+I', 'Alt+[')),
+        ('레이어 끝 트림', lambda: w.trim_layer(False), ('Shift+O', 'Alt+]')),
+        ('레이어 시작을 현재 위치에 맞추기', lambda: w.move_layer_time(at_start=True), '['),
+        ('레이어 끝을 현재 위치에 맞추기', lambda: w.move_layer_time(at_start=False), ']'),
+        ('레이어 한 프레임 앞당기기', lambda: w.move_layer_time(-1), 'Alt+Left'),
+        ('레이어 한 프레임 늦추기', lambda: w.move_layer_time(1), 'Alt+Right'),
+        ('레이어 범위를 작업 구간으로', w.work_from_layer, 'Shift+A'),
+        ('재생 FPS 증가', lambda: w.fps.setValue(w.fps.value() + 1), 'Num+*'),
+        ('재생 FPS 감소', lambda: w.fps.setValue(w.fps.value() - 1), 'Num+/'),
+        ('작업 구간 캐시 채우기', w.preload, 'Shift+Space'),
+        ('캐시 준비·내보내기 취소', w.cancel_job, 'Shift+Esc'),
+    ])
+    channels = [
+        ('적색 성분', 'R', ('R', 'Alt+R')),
+        ('녹색 성분', 'G', ('G', 'Alt+G')),
+        ('청색 성분', 'B', ('B', 'Alt+B')),
+        ('알파', 'A', ('A', 'Alt+A')),
+        ('휘도', 'L', 'Alt+L'),
+        ('깊이', 'Z', 'Z'),
+        ('적색 컬러 표시', 'R 색상', 'Shift+R'),
+        ('녹색 컬러 표시', 'G 색상', 'Shift+G'),
+        ('청색 컬러 표시', 'B 색상', 'Shift+B'),
+    ]
+    add('보기', [
+        ('전체 화면', w.fullscreen, ('F', 'F11', 'F12')),
+        ('화면 맞춤', w.fit_view, 'F8'),
+        ('실제 픽셀 크기', w.one_to_one, '1'),
+        ('화면 맞춤 / 실제 크기', lambda: w.one_to_one() if w.viewer.auto_fit else w.fit_view(), 'Num+5'),
+        ('화면 확대', lambda: w.viewer.zoom(1.15), ('Num++', 'Ctrl+Num++')),
+        ('화면 축소', lambda: w.viewer.zoom(1 / 1.15), ('Num+-', 'Ctrl+Num+-')),
+        ('레이어 패널 전환', lambda: w.layer_dock.setVisible(not w.layer_dock.isVisible()), 'Q'),
+        ('속성 패널 전환', lambda: w.props_dock.setVisible(not w.props_dock.isVisible()), '\\'),
+        ('타임라인 전환', lambda: w.timeline.setVisible(not w.timeline.isVisible()), 'T'),
+        ('프레임 정보 전환', lambda: w.info_label.setVisible(not w.info_label.isVisible()), ('`', '~')),
+        ('커서 위치 정보', lambda: QToolTip.showText(QCursor.pos(), w.pixel_label.text(), w), '/'),
+        ('선택 레이어를 왼쪽 뷰로', lambda: w.assign_view('a'), 'Alt+Shift+Left'),
+        ('선택 레이어를 오른쪽 뷰로', lambda: w.assign_view('b'), 'Alt+Shift+Right'),
+        ('왼쪽 뷰만 보기', lambda: w.compare.setCurrentText('A만'), 'Ctrl+Alt+Left'),
+        ('오른쪽 뷰만 보기', lambda: w.compare.setCurrentText('B만'), 'Ctrl+Alt+Right'),
+        ('양쪽 뷰 보기', lambda: w.compare.setCurrentText('나란히'), 'Ctrl+Alt+Down'),
+        ('좌우 뷰 바꾸기', w.swap_views, 'Ctrl+Alt+Up'),
+        ('OCIO 설정 열기', w.open_ocio, None),
+        ('현재 프레임 주석 지우기', w.clear_annotations, None),
+    ] + [
+        (label, lambda channel=channel: w.toggle_channel(channel), keys)
+        for label, channel, keys in channels
+    ])
+    add('도움말', [
+        ('예제 시퀀스 열기', w.open_demo, None),
+        ('기능과 단축키', w.show_support, None),
+    ])

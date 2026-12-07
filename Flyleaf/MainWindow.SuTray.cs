@@ -20,10 +20,11 @@ public partial class MainWindow
         if (!App.Instance.HasTray || playlistDisposed) return false;
         if (suHiddenToTray) return true;
         // 여는 중(곧 재생될 상태)이어도 다시 열 때 이어서 재생하도록
-        suResumeOnShow = Player.IsPlaying || Player.Status == FlyleafLib.MediaPlayer.Status.Opening;
+        suResumeOnShow = vfxResumePlayback || Player.IsPlaying || Player.Status == FlyleafLib.MediaPlayer.Status.Opening;
         Player.Pause();
         suStateBeforeTray = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
         suHiddenToTray = true;
+        CancelVfxStartup();
         Hide();
         return true;
     }

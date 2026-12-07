@@ -68,7 +68,7 @@ public partial class MainWindow
         // 재생 중이거나, 방금(5초 안) Su플레이어 안에서 마우스·키보드를 만졌으면 '보는 중' → 시간 초기화
         bool touching = DateTime.UtcNow - lastAppInput < TimeSpan.FromSeconds(5);
         bool watching = Player.IsPlaying || touching;
-        if (minutes <= 0 || suHiddenToTray || !IsVisible || playlistDisposed || watching)
+        if (minutes <= 0 || suHiddenToTray || !IsVisible || playlistDisposed || IsVfxModeActive || watching)
         {
             idleSince = null; autoCloseWarned = false;
             return;

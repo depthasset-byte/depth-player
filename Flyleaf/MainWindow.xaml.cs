@@ -242,6 +242,7 @@ public partial class MainWindow : Window
         ContentRendered -= Window_FirstContentRendered;
         focusSurface = MediaElement.Host.Surface;
         focusOverlay = MediaElement.Host.Overlay;
+        InitializeVfxMode();
         if (focusSurface != null) focusSurface.Activated += PlayerWindow_Activated;
         if (focusOverlay != null) focusOverlay.Activated += PlayerWindow_Activated;
         InitializeEdgeHover();
@@ -386,6 +387,8 @@ public partial class MainWindow : Window
 
     void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(Player.Status))
+            PauseVideoInVfxMode();
         if (e.PropertyName is nameof(Player.CanPlay) or nameof(Player.Status))
             UpdateHeaderVisibility();
     }
@@ -954,6 +957,7 @@ public partial class MainWindow : Window
 
     internal void ActivateFromTray()
     {
+        if (FocusVfxMode()) return;
         RestoreFromTray(); // Su: X로 숨겨 둔 창이면 그대로 다시 보여 줌
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
@@ -996,6 +1000,7 @@ public partial class MainWindow : Window
 
     void Window_Closed(object? sender, EventArgs e)
     {
+        DisposeVfxMode();
         DisposeEdgeHover();
         CaptureProfile();
         CaptureWindowDefaults(closing: true);

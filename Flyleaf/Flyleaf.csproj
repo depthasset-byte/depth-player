@@ -13,18 +13,27 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PlatformTarget>x64</PlatformTarget>
-	<Version>1.0.0</Version>
+	<Version>1.1.0</Version>
   </PropertyGroup>
 
   <PropertyGroup>
     <FlyleafFFmpegDirectory Condition="'$(FlyleafFFmpegDirectory)' == '' And Exists('$(MSBuildProjectDirectory)\..\FFmpeg')">$(MSBuildProjectDirectory)\..\FFmpeg</FlyleafFFmpegDirectory>
     <FlyleafFFmpegDirectory Condition="'$(FlyleafFFmpegDirectory)' == ''">$(MSBuildProjectDirectory)\..\..\FFmpeg</FlyleafFFmpegDirectory>
     <UseLocalSubtitlesConverter Condition="'$(UseLocalSubtitlesConverter)' == ''">true</UseLocalSubtitlesConverter>
+    <DepthPlayerVfxBundleDirectory Condition="'$(DepthPlayerVfxBundleDirectory)' == ''">$(MSBuildProjectDirectory)\..\Vfx\.build\dist\DepthPlayerVfx</DepthPlayerVfxBundleDirectory>
   </PropertyGroup>
 
   <ItemGroup>
     <Content Include="$(FlyleafFFmpegDirectory)\**\*.dll" Link="FFmpeg\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
+
+  <ItemGroup Condition="Exists('$(DepthPlayerVfxBundleDirectory)\DepthPlayerVfx.exe')">
+    <Content Include="$(DepthPlayerVfxBundleDirectory)\**\*" Link="Vfx\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <Target Name="CheckDepthPlayerVfxBundle" BeforeTargets="PrepareForPublish" Condition="'$(DepthPlayerRequireVfxBundle)' == 'true'">
+    <Error Condition="!Exists('$(DepthPlayerVfxBundleDirectory)\DepthPlayerVfx.exe') Or !Exists('$(DepthPlayerVfxBundleDirectory)\_internal')" Text="VFX 실행 파일과 _internal 폴더가 필요합니다. Vfx/BUILD.md에 따라 Windows 런타임 묶음을 만드세요." />
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\FlyleafME\FlyleafME.csproj" />

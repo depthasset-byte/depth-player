@@ -86,6 +86,10 @@
                                 </Grid>
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox x:Name="VfxModeCheck" Content="VFX 모드" Height="22" Margin="5,0,5,0"
+                                              Foreground="{DynamicResource FlyleafME.OverlayTextBrush}" FontSize="11"
+                                              Style="{StaticResource FlyleafME.CheckBoxStyle}"
+                                              ToolTip="VFX 작업 화면으로 전환 (Tab)" Click="VfxModeCheck_Click"/>
                                     <Button x:Name="QueueSearchButton" Content="&#xE721;" ToolTip="재생목록 검색" Focusable="False"
                                             AutomationProperties.Name="재생목록 검색" Click="QueueSearch_Click" ToolTipOpening="QueueSearch_ToolTipOpening">
                                         <Button.Style>
@@ -178,7 +182,20 @@
                         </Grid>
                     </StackPanel>
                 </Border>
-
+                <Border x:Name="VfxStatusOverlay" Panel.ZIndex="5" Visibility="Collapsed" Margin="12"
+                        Padding="16" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        CornerRadius="8" Background="{DynamicResource FlyleafME.OverlayBrush}"
+                        BorderBrush="{DynamicResource FlyleafME.OverlayBorderBrush}" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock x:Name="VfxStatusText" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Foreground="{DynamicResource FlyleafME.OverlayTextBrush}"/>
+                        <ProgressBar x:Name="VfxStatusProgress" Height="4" Margin="0,12,0,0" IsIndeterminate="True"
+                                     Foreground="{DynamicResource FlyleafME.AccentBrush}"/>
+                        <Button x:Name="VfxStatusButton" HorizontalAlignment="Right" MinWidth="58" Margin="0,12,0,0"
+                                Style="{StaticResource FlyleafME.ButtonStyle}" Click="VfxStatusButton_Click"/>
+                    </StackPanel>
+                </Border>
             </Grid>
         </me:FlyleafME.OverlayContent>
     </me:FlyleafME>

@@ -131,7 +131,8 @@ public partial class App : Application
     {
         while (trayCloseCompletion != null) await trayCloseCompletion.Task;
         if (exiting) return;
-        var target = activePlayerWindow ?? Windows.OfType<MainWindow>().LastOrDefault() ?? OpenWindow();
+        var target = activePlayerWindow is { IsVfxModeActive: false } videoWindow ? videoWindow
+            : Windows.OfType<MainWindow>().LastOrDefault(window => !window.IsVfxModeActive) ?? OpenWindow();
         target.ActivateFromTray();
         target.ShowDownloads();
     }
@@ -175,12 +176,14 @@ public partial class App : Application
         if (request.StartMinimized && request.Inputs.Length == 0 && tray != null) return;
         var available = Windows.OfType<MainWindow>().ToArray();
         var previous = activePlayerWindow ?? available.LastOrDefault();
+        var videoWindows = available.Where(window => !window.IsVfxModeActive).ToArray();
+        var previousVideo = previous is { IsVfxModeActive: false } ? previous : videoWindows.LastOrDefault();
         var target = request.NewWindow ? null : request.Inputs.Length > 0
-            ? available.FirstOrDefault(window => !window.Player.IsPlaying) ?? previous
+            ? videoWindows.FirstOrDefault(window => !window.Player.IsPlaying) ?? previousVideo
             : previous;
         if (!request.NewWindow && request.Inputs is [var input] && Utils.ExtensionsSubtitles.Contains(Utils.GetUrlExtention(input)))
-            target = previous is { Player.Video.IsOpened: true } ? previous
-                : available.FirstOrDefault(window => window.Player.Video.IsOpened) ?? previous;
+            target = previousVideo is { Player.Video.IsOpened: true } ? previousVideo
+                : videoWindows.FirstOrDefault(window => window.Player.Video.IsOpened) ?? previousVideo;
         target ??= OpenWindow(request.NewWindow ? previous : null);
         if (request.StartMinimized && request.Inputs.Length == 0)
             target.WindowState = WindowState.Minimized;

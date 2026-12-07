@@ -352,3 +352,8 @@ FlyleafME/docs
 # FFmpeg binaries
 /FFmpeg/
 /Plugins/LibAss/native/
+
+# 뎁스플레이어 VFX 빌드·Python 캐시
+/Vfx/.build/
+__pycache__/
+.pytest_cache/
