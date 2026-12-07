@@ -26,8 +26,9 @@ from PySide6.QtWidgets import (
 
 from .media import Source, Decoder
 from .render import COLOR_CHANNELS, Layer, View, Renderer, load_ocio
-from .widgets import Viewer, Timeline
+from .widgets import Viewer, Timeline, display_image
 from .gpu import GpuService,eligible,fallback_reason
+from .prefetch import MAX_AHEAD, Prefetcher, frame_bytes, upcoming_frames
 from .atomic import atomic_json
 
 
@@ -92,6 +93,7 @@ class PlayerWindow(QMainWindow):
         self.view = View()
         self.renderer = Renderer()
         self.gpu = GpuService(self.renderer.decoder)
+        self.prefetcher = Prefetcher(self.renderer.decoder)
         self.gpu_allowed = os.environ.get('DEPTH_PLAYER_GPU','1')!='0'
         self.gpu_enabled = self.gpu_allowed
         self.gpu_error = ''
@@ -170,6 +172,17 @@ class PlayerWindow(QMainWindow):
         self.host_shutdown = True
         self.prepare_host_exit()
         self.finish_return()
+
+    def release_host_caches(self):
+        """대기 중인 상주 창의 원본·GPU 캐시를 비운다. 작업이 남아 있으면 False."""
+        if self.busy or self.jobs or self.pool.activeThreadCount():
+            return False
+        self.prefetcher.cancel()
+        self.renderer.decoder.clear()
+        if self.gpu.thread is not None:
+            try:self.gpu.call('clear',timeout=5)
+            except Exception:pass
+        return True
 
     def resume_host(self):
         self.returning = False
@@ -359,7 +372,7 @@ class PlayerWindow(QMainWindow):
         for text, cb in [('위로', lambda: self.move_layer(-1)), ('아래로', lambda: self.move_layer(1)), ('복제', self.duplicate_layer), ('삭제', self.remove_layer)]:
             row.addWidget(self.button(text, cb))
         lv.addLayout(row)
-        self.cache_label = QLabel('원본 캐시: 0 MB / 512 MB')
+        self.cache_label = QLabel('원본 캐시: 0 MB / 2048 MB')
         self.cache_label.setWordWrap(True)
         lv.addWidget(self.cache_label)
         row = QHBoxLayout()
@@ -368,7 +381,7 @@ class PlayerWindow(QMainWindow):
         lv.addLayout(row)
         self.cache_mb = QSpinBox()
         self.cache_mb.setRange(64, 32768)
-        self.cache_mb.setValue(512)
+        self.cache_mb.setValue(2048)
         self.cache_mb.setSuffix(' MB')
         self.cache_mb.valueChanged.connect(self.cache_limit)
         lv.addWidget(self.cache_mb)
@@ -805,6 +818,7 @@ class PlayerWindow(QMainWindow):
         if not start <= self.frame <= end or (self.frame == (end if direction > 0 else start)):
             self.seek(start if direction > 0 else end)
         self.direction,self.playing = direction,True
+        self.schedule_prefetch()
         if direction>0 and self.audio_check.isChecked():
             chosen=self.selected()
             if not chosen or chosen.source.kind!='video':chosen=next((l for l in self.layers if l.visible and l.source.kind=='video'),None)
@@ -823,6 +837,7 @@ class PlayerWindow(QMainWindow):
     def stop(self):
         self.playing = False
         self.timer.stop()
+        self.prefetcher.cancel()
         self.audio_active=False
         if self.audio_player:
             self.audio_player.pause()
@@ -856,7 +871,9 @@ class PlayerWindow(QMainWindow):
         period=1/self.fps.value()
         self.next_play_time+=period
         now=time.perf_counter()
-        if self.next_play_time<now-period:self.next_play_time=now+period
+        # 한 주기 넘게 늦었으면 밀린 프레임을 몰아서 보여 주지 않고 지금부터 다시 센다.
+        # (이전에는 now+period로 맞춰 늦은 프레임 뒤에 한 주기를 통째로 쉬었다.)
+        if self.next_play_time<now-period:self.next_play_time=now
         self.arm_timer()
 
     def tick(self):
@@ -880,6 +897,25 @@ class PlayerWindow(QMainWindow):
         if nxt==self.frame:self.advance_clock();return
         self.seek(nxt,from_audio=True)
         self.advance_clock()
+        self.schedule_prefetch()
+
+    def schedule_prefetch(self):
+        """재생 중에 다음 프레임들을 미리 디코딩해 둔다. 이전 묶음이 끝났을 때만 새 묶음을 시작한다."""
+        if not self.playing or self.returning or self.prefetcher.busy():return
+        start,end=self.work_in.value(),self.work_out.value()
+        layers=[layer for layer in self.layers if layer.visible]
+        if end<start or not layers:return
+        per_frame=sum(frame_bytes(layer.source) for layer in layers)
+        ahead=max(2,min(MAX_AHEAD,int(self.renderer.decoder.limit*.6)//max(1,per_frame)))
+        order=upcoming_frames(self.frame,self.direction,start,end,self.repeat.currentText(),ahead)
+        plan={}
+        for layer in layers:
+            frames=[f-layer.offset for f in order if layer.in_frame<=f-layer.offset<=layer.out_frame]
+            if layer.source.kind=='image':frames=frames[:1]
+            entry=plan.setdefault((layer.source.path,layer.part),(layer.source,layer.part,[]))
+            for f in frames:
+                if f not in entry[2]:entry[2].append(f)
+        self.prefetcher.request([entry for entry in plan.values() if entry[2]])
 
     def audio_seek(self,frame):
         if self.audio_layer:
@@ -924,7 +960,7 @@ class PlayerWindow(QMainWindow):
                 try:
                     self.gpu.call('set_limit',gpu_limit)
                     packet=self.gpu.call('preview',layers,frame,view,serial)
-                    return serial,frame,None,packet['rgb'],time.perf_counter()-began,packet
+                    return serial,frame,None,packet['rgb'],time.perf_counter()-began,packet,display_image(packet['rgb'])
                 except Exception as exc:
                     gpu_problem=str(exc)
             if view.channel not in COLOR_CHANNELS and view.compare == '합성':
@@ -936,7 +972,7 @@ class PlayerWindow(QMainWindow):
             else:
                 image = self.renderer.compose(layers,frame,view)
             rgb=self.renderer.display(image,view)
-            return serial,frame,image,rgb,time.perf_counter()-began,{'cpu':True,'reason':cpu_reason,'gpu_error':gpu_problem}
+            return serial,frame,image,rgb,time.perf_counter()-began,{'cpu':True,'reason':cpu_reason,'gpu_error':gpu_problem},display_image(rgb)
         job=Job(render)
         self.jobs.add(job)
         job.signals.done.connect(lambda result,j=job:self.render_done(j,result))
@@ -946,7 +982,8 @@ class PlayerWindow(QMainWindow):
     def render_done(self, job, result):
         self.jobs.discard(job)
         self.busy=False
-        serial,frame,image,rgb,seconds,engine=result
+        serial,frame,image,rgb,seconds,engine=result[:6]
+        shown=result[6] if len(result)>6 else None
         if engine.get('gpu_error'):self.gpu_error=engine['gpu_error']
         if serial==self.serial:
             if hasattr(self, 'last_error'):
@@ -954,7 +991,7 @@ class PlayerWindow(QMainWindow):
             self.last_image,self.last_display=image,rgb
             self.rendered_serial = serial
             self.last_gpu=None if engine.get('cpu') else engine
-            self.viewer.set_pixels(rgb)
+            self.viewer.set_pixels(rgb,shown)
             self.viewer.set_marks(self.annotations.get(str(frame),[]))
             kind='CPU' if engine.get('cpu') else 'GPU'
             self.info_label.setText(f'{rgb.shape[1]} × {rgb.shape[0]}  ·  {frame} 프레임  ·  {kind} {seconds*1000:.0f} ms')
@@ -1319,7 +1356,7 @@ class PlayerWindow(QMainWindow):
         d=self.renderer.decoder
         with d.lock:
             d.limit=value*1024**2
-            while d.cache and d.bytes>d.limit: d.bytes-=d.cache.popitem(last=False)[1].data.nbytes
+            d.trim(d.limit)
 
     def engine_changed(self,index):
         self.gpu_enabled=self.gpu_allowed and index==0
@@ -1705,6 +1742,7 @@ class PlayerWindow(QMainWindow):
             if not self.host_session.resident:
                 self.host_session.save(self)
             QApplication.instance().removeEventFilter(self)
+        self.prefetcher.close()
         self.renderer.decoder.clear()
         self.gpu.close()
         event.accept()

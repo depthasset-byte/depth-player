@@ -188,14 +188,22 @@ class GpuBackend:
         key=(pixels.key or ('array',id(pixels)),group)
         if key in self.cache:
             self.hits+=1;self.cache.move_to_end(key);return self.cache[key][0]
+        dtype='f4'
         if pixels.data_window != pixels.display_window:
             data=pixels.in_display_window(rgb_channels(pixels,group))
         elif not group and pixels.names in (['R','G','B'],['R','G','B','A']):
-            data=pixels.data
+            if pixels.peak in (255,65535) and pixels.raw.dtype in (np.uint8,np.uint16):
+                # 정수 원본은 정규화 텍스처로 올린다. 셰이더가 읽는 값은 raw/peak와 같고 전송량은 1/4~1/2이다.
+                dtype='f1' if pixels.raw.dtype==np.uint8 else 'nu2'
+                data=np.ascontiguousarray(pixels.raw)
+            elif pixels.raw.dtype==np.float16:
+                # half EXR은 half 텍스처로 올린다. 셰이더가 읽는 값은 float32 변환값과 같다.
+                dtype='f2';data=np.ascontiguousarray(pixels.raw)
+            else:data=pixels.data
         else:data=rgb_channels(pixels,group)
-        data=np.ascontiguousarray(data,np.float32)
+        if dtype=='f4':data=np.ascontiguousarray(data,np.float32)
         h,w,components=data.shape
-        tex=self.ctx.texture((w,h),components,data.tobytes(),dtype='f4',alignment=1)
+        tex=self.ctx.texture((w,h),components,data,dtype=dtype,alignment=1)
         tex.filter=(moderngl.LINEAR,moderngl.LINEAR)
         tex.repeat_x=tex.repeat_y=False
         self.uploads+=1
@@ -222,7 +230,7 @@ class GpuBackend:
         if not layer.visible or not layer.in_frame<=source_frame<=layer.out_frame:return False
         pixels=self.decoder.get(layer.source,source_frame,layer.part)
         if pixels is None:return False
-        h,w=pixels.data.shape[:2]
+        h,w=pixels.raw.shape[:2]
         if pixels.display_window is not None:
             _,_,w,h=pixels.display_window
         crop=layer.crop or [0,0,w,h]

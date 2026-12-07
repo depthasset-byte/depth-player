@@ -6,6 +6,16 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QImage, QPainterPath,
 from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPathItem, QWidget
 
 
+def display_image(rgb) -> QImage:
+    """표시용 RGB 배열을 화면 기본 형식(RGB32) QImage로 바꾼다.
+
+    작업 스레드에서 미리 만들어 두면 메인 스레드는 형식 변환 없이 QPixmap만 만든다.
+    """
+    h, w = rgb.shape[:2]
+    rgb = np.ascontiguousarray(rgb)
+    return QImage(rgb.data, w, h, rgb.strides[0], QImage.Format.Format_RGB888).convertToFormat(QImage.Format.Format_RGB32)
+
+
 class Viewer(QGraphicsView):
     pixel = Signal(int, int)
     stroke_finished = Signal(list)
@@ -46,9 +56,10 @@ class Viewer(QGraphicsView):
         p.end()
         self.setBackgroundBrush(QBrush(tile))
 
-    def set_pixels(self, rgb):
+    def set_pixels(self, rgb, image=None):
         h, w = rgb.shape[:2]
-        image = QImage(rgb.data, w, h, rgb.strides[0], QImage.Format.Format_RGB888).copy()
+        if image is None:
+            image = display_image(rgb)
         self.item.setPixmap(QPixmap.fromImage(image))
         self.scene().setSceneRect(QRectF(0, 0, w, h))
         if self.auto_fit:

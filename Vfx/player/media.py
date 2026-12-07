@@ -62,6 +62,8 @@ class Source:
     channels: list[str] = field(default_factory=list)
     parts: list[str] = field(default_factory=list)
     metadata: dict = field(default_factory=dict)
+    # 캐시에 보관할 한 성분의 바이트 수(이미지: half 2, 그 외 4). 미리 읽기 양을 정할 때 쓴다.
+    sample_bytes: int = 4
 
     @classmethod
     def open(cls, filename: str, sequence: bool = True) -> Source:
@@ -112,6 +114,8 @@ class Source:
                 _, (_, _, s.width, s.height) = image_windows(spec)
                 s.channels = list(spec.channelnames)
                 s.metadata = {a.name: str(a.value) for a in spec.extra_attribs}
+                formats = list(spec.channelformats) or [spec.format]
+                s.sample_bytes = 2 if all(item.basetype == oiio.HALF for item in formats) else 4
                 index = 0
                 while inp.seek_subimage(index, 0):
                     s.parts.append(inp.spec().get_string_attribute('oiio:subimagename') or f'파트 {index}')
@@ -137,12 +141,31 @@ class Source:
 
 @dataclass
 class Pixels:
-    data: np.ndarray
+    """원본 픽셀. 동영상은 디코딩한 정수(8/16비트)를 그대로 보관해 캐시·GPU 전송량을 줄인다.
+
+    ``raw``가 정수이면 ``peak``(255 또는 65535)로 나눈 float32를 ``data``로 돌려준다.
+    계산식은 이전의 ``image.astype(np.float32) / peak``와 같다. half EXR은 float16 그대로 보관하고
+    ``data``에서 float32로 바꾼다(half→float32 변환은 값이 바뀌지 않는다).
+    """
+    raw: np.ndarray
     names: list[str]
     linear: bool
     key: tuple = ()
     data_window: tuple[int, int, int, int] | None = None
     display_window: tuple[int, int, int, int] | None = None
+    peak: int = 0
+
+    @property
+    def data(self) -> np.ndarray:
+        if self.peak:
+            return self.raw.astype(np.float32) / self.peak
+        if self.raw.dtype == np.float16:
+            return self.raw.astype(np.float32)
+        return self.raw
+
+    @property
+    def nbytes(self) -> int:
+        return self.raw.nbytes
 
     def in_display_window(self, image: np.ndarray) -> np.ndarray:
         if self.data_window is None or self.display_window is None or self.data_window == self.display_window:
@@ -217,8 +240,13 @@ class _MovieDecoder:
 
 
 class Decoder:
-    """원본 float32 프레임을 보관하는 크기 제한 LRU. 디코딩은 작업 스레드에서 실행한다."""
-    def __init__(self, limit_mb=512):
+    """원본 프레임을 보관하는 크기 제한 LRU. 디코딩은 작업 스레드에서 실행한다.
+
+    캐시 사전은 ``lock``으로만 보호하고 실제 디코딩은 잠금 밖에서 한다. 같은 동영상은
+    소스별 잠금으로 순서대로 디코딩하고, 이미지 시퀀스 프레임은 여러 스레드가 동시에 읽는다.
+    같은 프레임을 두 스레드가 요청하면 먼저 시작한 쪽의 결과를 기다려 함께 쓴다.
+    """
+    def __init__(self, limit_mb=2048):
         self.limit = int(limit_mb * 1024 ** 2)
         self.cache: OrderedDict[tuple, Pixels] = OrderedDict()
         self.bytes = 0
@@ -226,16 +254,39 @@ class Decoder:
         self.misses = 0
         self.lock = threading.RLock()
         self.videos = {}
+        self.video_locks: dict[str, threading.Lock] = {}
+        self.loading: dict[tuple, threading.Event] = {}
+        # 미리 읽기가 곧 보여 줄 프레임. (파일, 프레임, 파트) 형식이며 캐시가 찰 때 마지막에 비운다.
+        self.protected: frozenset[tuple] = frozenset()
+
+    def trim(self, target: int):
+        """캐시를 target 바이트 이하로 줄인다. 오래 쓰지 않은 프레임부터, 곧 보여 줄 프레임은 마지막에 비운다."""
+        with self.lock:
+            if self.bytes <= target:
+                return
+            protected = self.protected
+            for key in [key for key in self.cache if key[:3] not in protected]:
+                if self.bytes <= target:
+                    return
+                self.bytes -= self.cache.pop(key).nbytes
+            while self.cache and self.bytes > target:
+                self.bytes -= self.cache.popitem(last=False)[1].nbytes
 
     def clear(self):
         with self.lock:
             self.cache.clear()
             self.bytes = 0
-            for state in self.videos.values():
-                state.close()
+            videos = list(self.videos.items())
             self.videos.clear()
+        for path, state in videos:
+            with self._video_lock(path):
+                state.close()
 
-    def get(self, source: Source, frame: int, part=0) -> Pixels | None:
+    def _video_lock(self, path: str) -> threading.Lock:
+        with self.lock:
+            return self.video_locks.setdefault(path, threading.Lock())
+
+    def key(self, source: Source, frame: int, part=0) -> tuple | None:
         filename = source.filename(frame)
         if not filename or (source.kind != 'image' and not source.first <= frame <= source.last):
             return None
@@ -245,51 +296,95 @@ class Decoder:
             if source.kind == 'sequence':
                 return None
             raise
-        key = (filename, frame if source.kind == 'video' else 0, part, stat.st_mtime_ns, stat.st_size)
+        return (filename, frame if source.kind == 'video' else 0, part, stat.st_mtime_ns, stat.st_size)
+
+    def cached(self, source: Source, frame: int, part=0) -> bool:
+        try:
+            key = self.key(source, frame, part)
+        except OSError:
+            return False
         with self.lock:
-            if key in self.cache:
-                self.hits += 1
-                self.cache.move_to_end(key)
-                return self.cache[key]
-            self.misses += 1
+            return key is not None and (key in self.cache or key in self.loading)
+
+    def get(self, source: Source, frame: int, part=0) -> Pixels | None:
+        key = self.key(source, frame, part)
+        if key is None:
+            return None
+        filename = key[0]
+        while True:
+            with self.lock:
+                if key in self.cache:
+                    self.hits += 1
+                    self.cache.move_to_end(key)
+                    return self.cache[key]
+                pending = self.loading.get(key)
+                if pending is None:
+                    pending = self.loading[key] = threading.Event()
+                    self.misses += 1
+                    break
+            # 다른 스레드가 같은 프레임을 읽는 중이다. 끝나면 캐시를 다시 확인한다.
+            pending.wait()
+            with self.lock:
+                if key in self.cache:
+                    self.hits += 1
+                    self.cache.move_to_end(key)
+                    return self.cache[key]
+            # 캐시에 넣지 못했거나(한도 초과) 실패했다면 직접 읽는다.
+            with self.lock:
+                if key not in self.loading:
+                    pending = self.loading[key] = threading.Event()
+                    self.misses += 1
+                    break
+        try:
             if source.kind == 'video':
-                value = self._video(source, frame, key[-2:])
+                with self._video_lock(source.path):
+                    value = self._video(source, frame, key[-2:])
             else:
-                inp = oiio.ImageInput.open(filename)
-                if not inp:
-                    raise ValueError(oiio.geterror() or filename)
-                try:
-                    if not inp.seek_subimage(part, 0):
-                        raise ValueError(f'EXR 파트 {part}를 읽을 수 없습니다.')
-                    spec = inp.spec()
-                    data = inp.read_image(format=oiio.FLOAT)
-                    if data is None:
-                        raise ValueError(inp.geterror())
-                    data = np.asarray(data, dtype=np.float32)
-                    if data.ndim == 2:
-                        data = data[:, :, None]
-                    space = spec.get_string_attribute('oiio:ColorSpace').casefold()
-                    linear = space == 'linear' or (space != 'srgb' and Path(filename).suffix.lower() in {'.exr', '.hdr'})
-                    data_window, display_window = image_windows(spec)
-                    value = Pixels(data, list(spec.channelnames), linear,
-                                   data_window=data_window, display_window=display_window)
-                finally:
-                    inp.close()
+                value = self._image(filename, part)
             value.key = key
-            if value.data.nbytes <= self.limit:
-                while self.cache and self.bytes + value.data.nbytes > self.limit:
-                    self.bytes -= self.cache.popitem(last=False)[1].data.nbytes
-                self.cache[key] = value
-                self.bytes += value.data.nbytes
+            with self.lock:
+                if value.nbytes <= self.limit:
+                    self.trim(self.limit - value.nbytes)
+                    self.cache[key] = value
+                    self.bytes += value.nbytes
             return value
+        finally:
+            with self.lock:
+                self.loading.pop(key, None)
+            pending.set()
+
+    def _image(self, filename: str, part: int) -> Pixels:
+        inp = oiio.ImageInput.open(filename)
+        if not inp:
+            raise ValueError(oiio.geterror() or filename)
+        try:
+            if not inp.seek_subimage(part, 0):
+                raise ValueError(f'EXR 파트 {part}를 읽을 수 없습니다.')
+            spec = inp.spec()
+            formats = list(spec.channelformats) or [spec.format]
+            half = all(item.basetype == oiio.HALF for item in formats)
+            data = inp.read_image(format=oiio.HALF if half else oiio.FLOAT)
+            if data is None:
+                raise ValueError(inp.geterror())
+            data = np.asarray(data, dtype=np.float16 if half else np.float32)
+            if data.ndim == 2:
+                data = data[:, :, None]
+            space = spec.get_string_attribute('oiio:ColorSpace').casefold()
+            linear = space == 'linear' or (space != 'srgb' and Path(filename).suffix.lower() in {'.exr', '.hdr'})
+            data_window, display_window = image_windows(spec)
+            return Pixels(data, list(spec.channelnames), linear,
+                          data_window=data_window, display_window=display_window)
+        finally:
+            inp.close()
 
     def _video(self, source: Source, frame: int, revision: tuple) -> Pixels:
-        state = self.videos.get(source.path)
-        if state is None or state.revision != revision:
-            if state is not None:
-                self.videos.pop(source.path).close()
-            state = _MovieDecoder(source.path, revision)
-            self.videos[source.path] = state
+        with self.lock:
+            state = self.videos.get(source.path)
+            if state is None or state.revision != revision:
+                if state is not None:
+                    self.videos.pop(source.path).close()
+                state = _MovieDecoder(source.path, revision)
+                self.videos[source.path] = state
         decoded = state.read(frame)
         components = decoded.format.components
         bits = max((component.bits for component in components), default=8)
@@ -305,7 +400,7 @@ class Decoder:
         else:
             image = decoded.to_ndarray(format=pixel_format)
         source.metadata['decoded_component_bits'] = bits
-        return Pixels(image.astype(np.float32) / peak, names, decoded.color_trc == ColorTrc.LINEAR)
+        return Pixels(np.ascontiguousarray(image), names, decoded.color_trc == ColorTrc.LINEAR, peak=peak)
 
 
 def rgb_channels(pixels: Pixels, group='') -> np.ndarray:

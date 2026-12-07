@@ -193,8 +193,9 @@ class Renderer:
                 index = next((i for n, i in names.items() if n.endswith('.z')), None)
         if index is None:
             return None
-        rgba = np.ones((*pixels.data.shape[:2], 4), np.float32)
-        rgba[..., :3] = pixels.data[..., index:index+1]
+        data = pixels.data
+        rgba = np.ones((*data.shape[:2], 4), np.float32)
+        rgba[..., :3] = data[..., index:index+1]
         rgba = self._geometry(layer, pixels.in_display_window(rgba))
         return self.fit(layer, rgba, width, height) if width is not None and height is not None else rgba
 

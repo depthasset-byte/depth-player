@@ -51,7 +51,11 @@ class HostSession:
             self.files = QFileSystemWatcher([str(self.directory)], window)
             self.files.directoryChanged.connect(lambda _: self.poll())
         window.frame_presented.connect(self.on_frame)
-        self.open_request(self.request)
+        if self.resident and self.request.get('standby'):
+            # 영상 모드가 미리 띄운 대기 프로세스다. 창을 보이지 않고 실제 요청을 기다린다.
+            self.active = False
+        else:
+            self.open_request(self.request)
         self.timer.start()
         self.watch_owner(window, self.request.get('ownerPid'))
 
@@ -130,9 +134,11 @@ class HostSession:
         elif self.active:
             self.check_ready()
         elif self.resident:
-            if time.monotonic() - self.idle_since >= self.idle_seconds:
-                self.shutdown()
-                return
+            if self.idle_since is not None and time.monotonic() - self.idle_since >= self.idle_seconds:
+                # 오래 쓰지 않으면 캐시만 비우고 대기 상태로 남는다. 다음 Tab에서 프로그램을 새로 띄우지 않는다.
+                if not self.window.release_host_caches():
+                    return
+                self.idle_since = None
             try:
                 stamp = self.request_file.stat().st_mtime_ns
                 if stamp == self.request_stamp:

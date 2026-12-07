@@ -38,6 +38,36 @@ public partial class MainWindow
     {
         vfxInitialized = true;
         InputManager.Current.PreProcessInput += Vfx_PreProcessInput;
+        Player.OpenCompleted += VfxPrewarmOpenCompleted;
+    }
+
+    void VfxPrewarmOpenCompleted(object? sender, OpenCompletedArgs e)
+    {
+        if (e.IsSubtitles || !e.Success) return;
+        // 영상이 열린 뒤 화면이 한가할 때 VFX 프로그램을 숨긴 채 미리 띄워 첫 Tab 전환을 줄입니다.
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(PrewarmVfxMode));
+    }
+
+    void PrewarmVfxMode()
+    {
+        if (vfxDisposed || !vfxInitialized || vfxTransition != null || vfxProcess is { HasExited: false } ||
+            GetLocalVfxSource() == null)
+            return;
+        try
+        {
+            Directory.CreateDirectory(vfxSessionDirectory);
+            SettingsFile.Write(Path.Combine(vfxSessionDirectory, "request.json"), JsonSerializer.Serialize(new
+            {
+                requestId = "", standby = true, source = (string?)null, positionSeconds = 0.0,
+                ownerPid = Environment.ProcessId, activateOnShow = false
+            }));
+            GetOrStartVfxProcess();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
+        {
+            // 미리 띄우기는 선택 기능입니다. 실패하면 Tab을 누를 때 기존처럼 새로 시작합니다.
+            Trace.TraceWarning(ex.ToString());
+        }
     }
 
     internal void RequestVfxRestore()
@@ -512,6 +542,7 @@ public partial class MainWindow
     {
         vfxDisposed = true;
         InputManager.Current.PreProcessInput -= Vfx_PreProcessInput;
+        Player.OpenCompleted -= VfxPrewarmOpenCompleted;
         vfxTransition?.Cancel();
         _ = StopVfxProcessAsync();
     }

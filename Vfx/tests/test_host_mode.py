@@ -157,3 +157,53 @@ def test_return_keeps_vfx_visible_until_foreground_moves(tmp_path, monkeypatch):
     api.current = 0
     wait(app, lambda: not window.isVisible())
     session.shutdown()
+
+
+def test_standby_host_waits_hidden_then_opens_request(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.setenv('DEPTH_PLAYER_GPU', '0')
+    app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    request_file = tmp_path / 'request.json'
+    atomic_json(request_file, {'requestId': '', 'standby': True, 'source': None, 'ownerPid': os.getpid()})
+    session = HostSession(tmp_path, resident=True)
+    window = PlayerWindow(session)
+    session.start(window)
+    for _ in range(20):
+        app.processEvents()
+        time.sleep(.01)
+    assert not window.isVisible() and not session.active
+    assert not (tmp_path / 'ready.json').exists()
+    request = {'source': str(SAMPLE), 'positionSeconds': .5, 'ownerPid': os.getpid(), 'requestId': 'real'}
+    atomic_json(request_file, request)
+    wait(app, lambda: session.ready and window.isVisible() and not window.busy)
+    assert json.loads((tmp_path / 'ready.json').read_text(encoding='utf-8'))['requestId'] == 'real'
+    assert window.layers and window.last_display is not None
+    atomic_json(tmp_path / 'shutdown.json', {'ownerPid': os.getpid()})
+    wait(app, lambda: session.ending and not window.isVisible())
+
+
+def test_idle_resident_host_releases_caches_and_stays(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.setenv('DEPTH_PLAYER_GPU', '0')
+    app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    request_file = tmp_path / 'request.json'
+    request = {'source': str(SAMPLE), 'positionSeconds': 0, 'ownerPid': os.getpid(), 'requestId': 'first'}
+    atomic_json(request_file, request)
+    session = HostSession(tmp_path, resident=True)
+    window = PlayerWindow(session)
+    session.start(window)
+    wait(app, lambda: session.ready and not window.busy)
+    window.mode_checkbox.click()
+    wait(app, lambda: not window.isVisible())
+    assert window.renderer.decoder.bytes > 0
+    session.idle_since = time.monotonic() - session.idle_seconds - 1
+    session.poll()
+    assert not session.ending and session.idle_since is None
+    assert window.renderer.decoder.bytes == 0
+    atomic_json(request_file, {**request, 'requestId': 'second'})
+    wait(app, lambda: session.ready and window.isVisible() and not window.busy)
+    assert window.last_display is not None
+    atomic_json(tmp_path / 'shutdown.json', {'ownerPid': os.getpid()})
+    wait(app, lambda: session.ending and not window.isVisible())

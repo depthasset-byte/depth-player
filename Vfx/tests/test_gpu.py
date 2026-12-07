@@ -105,3 +105,39 @@ def test_gpu_fallback_guards(scene):
     assert not eligible(View(channel='Z'),scene[0])
     scene[0][0].scale=.5
     assert not eligible(View(),scene[0])
+
+
+@pytest.mark.parametrize('kind',['uint8','uint16','half'])
+def test_gpu_integer_and_half_sources_match_cpu(tmp_path,kind):
+    # 동영상(8/16비트 정수)과 half EXR은 원본 형식 그대로 GPU에 올린다. CPU 참조와 값이 같아야 한다.
+    import av
+    rng=np.random.default_rng(5)
+    if kind=='half':
+        p=tmp_path/'half.exr'
+        values=rng.uniform(0,2,(24,32,3)).astype(np.float16)
+        spec=oiio.ImageSpec(32,24,3,oiio.HALF)
+        out=oiio.ImageOutput.create(str(p));assert out.open(str(p),spec);assert out.write_image(values);out.close()
+    else:
+        p=tmp_path/f'{kind}.mov'
+        with av.open(str(p),'w') as container:
+            stream=container.add_stream('prores_ks' if kind=='uint16' else 'mjpeg',rate=24)
+            stream.width,stream.height=32,24
+            stream.pix_fmt='yuv422p10le' if kind=='uint16' else 'yuvj444p'
+            for _ in range(2):
+                frame=av.VideoFrame.from_ndarray(rng.integers(0,255,(24,32,3),dtype=np.uint8),format='rgb24')
+                for packet in stream.encode(frame):container.mux(packet)
+            for packet in stream.encode():container.mux(packet)
+    decoder=Decoder()
+    layers=[Layer.create(Source.open(str(p),False))]
+    pixels=decoder.get(layers[0].source,layers[0].source.first)
+    assert pixels.raw.dtype==np.dtype({'uint8':np.uint8,'uint16':np.uint16,'half':np.float16}[kind])
+    backend=GpuBackend(decoder,64)
+    try:
+        view=View()
+        expected=Renderer(decoder).compose(layers,layers[0].source.first,view)
+        actual=backend.preview(layers,layers[0].source.first,view,3)
+        np.testing.assert_allclose(backend.read_scene(),expected,rtol=2e-5,atol=2e-5)
+        difference=np.abs(actual['rgb'].astype(np.int16)-Renderer(decoder).display(expected,view).astype(np.int16))
+        assert difference.max()<=1
+    finally:
+        backend.close()
