@@ -54,6 +54,7 @@ class HostSession:
         if self.resident and self.request.get('standby'):
             # 영상 모드가 미리 띄운 대기 프로세스다. 창을 보이지 않고 실제 요청을 기다린다.
             self.active = False
+            QTimer.singleShot(0, window.warm_up)
         else:
             self.open_request(self.request)
         self.timer.start()

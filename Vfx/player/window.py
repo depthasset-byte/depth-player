@@ -173,6 +173,15 @@ class PlayerWindow(QMainWindow):
         self.prepare_host_exit()
         self.finish_return()
 
+    def warm_up(self):
+        """대기 중에 GPU 컨텍스트와 셰이더를 미리 만들어 첫 프레임 표시를 줄인다. 실패하면 첫 표시 때 기존처럼 처리한다."""
+        if not self.gpu_enabled or self.gpu_error:
+            return
+        def run(progress):
+            try:self.gpu.call('set_limit',self.gpu_limit_mb,timeout=30)
+            except Exception:pass
+        self.pool.start(Job(run))
+
     def release_host_caches(self):
         """대기 중인 상주 창의 원본·GPU 캐시를 비운다. 작업이 남아 있으면 False."""
         if self.busy or self.jobs or self.pool.activeThreadCount():
