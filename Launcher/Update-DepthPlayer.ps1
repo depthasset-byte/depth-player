@@ -13,10 +13,11 @@ $root = [IO.Path]::GetFullPath($InstallRoot)
 
 function New-InstallationResult([string]$version, [string]$folder) {
     $exe = Join-Path $folder 'DepthPlayer\DepthPlayer.exe'
-    $native = Join-Path $folder 'DepthPlayer\FFmpeg\avformat-63.dll'
-    if (-not (Test-Path -LiteralPath $exe -PathType Leaf) -or -not (Test-Path -LiteralPath $native -PathType Leaf)) { return }
+    $native = Join-Path $folder 'DepthPlayer\FFmpeg'
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf) -or -not (Test-Path -LiteralPath $native -PathType Container)) { return }
+    if (-not (Get-ChildItem -LiteralPath $native -File -Filter 'avformat-*.dll' | Select-Object -First 1)) { return }
     $info = (Get-Item -LiteralPath $exe).VersionInfo
-    if ($info.ProductVersion.Split('+')[0] -ne $version -or $info.ProductName -ne '뎁스플레이어') { return }
+    if (-not $info.ProductVersion -or $info.ProductVersion.Split('+')[0] -ne $version -or $info.ProductName -ne '뎁스플레이어') { return }
     [pscustomobject]@{ Version = $version; Executable = $exe; Notice = '' }
 }
 
