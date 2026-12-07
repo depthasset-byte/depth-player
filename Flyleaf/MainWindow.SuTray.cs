@@ -36,6 +36,7 @@ public partial class MainWindow
         suHiddenToTray = false;
         Show();
         WindowState = suStateBeforeTray;
+        if (vfxRestorePending && !vfxRestoreDeferred) return;
         if (suResumeOnShow && Player.CanPlay) Player.Play();
         suResumeOnShow = false;
     }

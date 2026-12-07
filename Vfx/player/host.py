@@ -2,10 +2,11 @@ import ctypes
 import json
 import math
 import os
+import time
 from ctypes import wintypes
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QFileSystemWatcher, QTimer
 
 from .atomic import atomic_json
 
@@ -17,14 +18,64 @@ def same_source(first, second):
 
 
 class HostSession:
-    def __init__(self, directory):
+    poll_ms = 250
+    idle_seconds = 300
+
+    def __init__(self, directory, resident=False):
         self.directory = Path(directory)
-        self.request = json.loads((self.directory / 'request.json').read_text(encoding='utf-8-sig'))
-        self.source = self.request.get('source')
+        self.resident = resident
+        self.request_file = self.directory / 'request.json'
+        self.request = self.read_request()
+        self.request_stamp = self.request_file.stat().st_mtime_ns
+        self.source = None
         self.ready = False
+        self.active = False
+        self.started = False
+        self.idle_since = None
+        self.ending = False
+
+    def read_request(self):
+        return json.loads(self.request_file.read_text(encoding='utf-8-sig'))
 
     def start(self, window):
-        window.host_source = self.source
+        self.window = window
+        self.timer = QTimer(window)
+        self.timer.setInterval(self.poll_ms)
+        self.timer.timeout.connect(self.poll)
+        if self.resident:
+            self.files = QFileSystemWatcher([str(self.directory)], window)
+            self.files.directoryChanged.connect(lambda _: self.poll())
+        window.frame_presented.connect(self.on_frame)
+        self.open_request(self.request)
+        self.timer.start()
+        self.watch_owner(window, self.request.get('ownerPid'))
+
+    def open_request(self, request):
+        window = self.window
+        source = request.get('source')
+        reuse = self.started and same_source(self.source, source)
+        self.request, self.source = request, source
+        self.started = self.active = True
+        self.ready = False
+        self.idle_since = None
+        with window.defer_rendering():
+            window.resume_host()
+            if not reuse:
+                self.open_workspace()
+            layer = self.video_layer(window)
+            position = request.get('positionSeconds', 0)
+            if layer and isinstance(position, (float, int)) and math.isfinite(position):
+                video = layer.source
+                frame = min(video.last, max(video.first, round(position * video.fps) + video.first))
+                if frame + layer.offset != window.frame:
+                    window.seek(frame + layer.offset)
+        if window.layers and not window.busy and window.rendered_serial != window.serial:
+            window.request_render()
+        self.check_ready()
+
+    def open_workspace(self):
+        window = self.window
+        window.reset_host_workspace()
         restored = False
         snapshot = self.directory / 'workspace.json'
         if snapshot.is_file():
@@ -43,36 +94,70 @@ class HostSession:
             window.add_files([self.source], report_errors=False)
             window.dirty = False
             window.undo_stack.clear()
-        layer = self.video_layer(window)
-        position = self.request.get('positionSeconds', 0)
-        if layer and isinstance(position, (float, int)) and math.isfinite(position):
-            source = layer.source
-            frame = min(source.last, max(source.first, round(position * source.fps) + source.first))
-            window.seek(frame + layer.offset)
-        if window.layers:
-            window.frame_presented.connect(lambda *_: self.write_ready())
-            self.ready_timer = QTimer(window)
-            self.ready_timer.timeout.connect(lambda: self.check_ready(window))
-            self.ready_timer.start(100)
-        else:
-            QTimer.singleShot(0, self.write_ready)
-        self.watch_owner(window, self.request.get('ownerPid'))
 
     def video_layer(self, window):
         return next((layer for layer in window.layers
                      if layer.source.kind == 'video' and same_source(self.source, layer.source.path)), None)
 
-    def check_ready(self, window):
-        if getattr(window, 'last_error', None) or window.last_display is not None:
+    def on_frame(self, *_):
+        self.check_ready()
+
+    def check_ready(self):
+        window = self.window
+        if (self.active and not self.ready and
+                (not window.layers or window.rendered_serial == window.serial or
+                 (not window.busy and getattr(window, 'last_error', None)))):
             self.write_ready()
 
     def write_ready(self):
-        if self.ready:
-            return
-        atomic_json(self.directory / 'ready.json', {'pid': os.getpid()})
+        if not self.window.isVisible():
+            self.window.show()
+        atomic_json(self.directory / 'ready.json', {'pid': os.getpid(), 'requestId': self.request.get('requestId')})
         self.ready = True
-        if hasattr(self, 'ready_timer'):
-            self.ready_timer.stop()
+
+    def poll(self):
+        if self.ending:
+            return
+        if self.resident and (self.directory / 'shutdown.json').exists():
+            self.shutdown()
+        elif self.active:
+            self.check_ready()
+        elif self.resident:
+            if time.monotonic() - self.idle_since >= self.idle_seconds:
+                self.shutdown()
+                return
+            try:
+                stamp = self.request_file.stat().st_mtime_ns
+                if stamp == self.request_stamp:
+                    return
+                request = self.read_request()
+            except (OSError, ValueError):
+                return
+            self.request_stamp = stamp
+            if request.get('requestId') and request['requestId'] != self.request.get('requestId'):
+                self.open_request(request)
+
+    def suspend(self, action):
+        self.active = False
+        self.idle_since = time.monotonic()
+        self.window.hide()
+        self.save_return(self.window, action)
+        self.save_workspace(self.window)
+        if action == 'close':
+            self.shutdown()
+
+    def owner_ended(self):
+        if self.resident:
+            self.shutdown()
+        else:
+            self.window.return_to_video()
+
+    def shutdown(self):
+        self.ending = True
+        self.timer.stop()
+        if self.active:
+            self.save_workspace(self.window)
+        self.window.shutdown_host()
 
     def watch_owner(self, window, pid):
         if os.name != 'nt' or not isinstance(pid, int) or pid <= 0:
@@ -86,31 +171,45 @@ class HostSession:
         handle = kernel.OpenProcess(0x00100000, False, pid)
         if not handle:
             if ctypes.get_last_error() == 87:
-                QTimer.singleShot(0, window.return_to_video)
+                QTimer.singleShot(0, self.owner_ended)
             return
         timer = QTimer(window)
 
         def poll():
             if kernel.WaitForSingleObject(handle, 0) == 0:
                 timer.stop()
-                window.return_to_video()
+                self.owner_ended()
 
         timer.timeout.connect(poll)
         timer.destroyed.connect(lambda: kernel.CloseHandle(handle))
         timer.start(1000)
 
     def save(self, window):
+        self.save_workspace(window)
+        self.save_return(window, 'video')
+
+    def save_workspace(self, window):
         try:
             atomic_json(self.directory / 'workspace.json', {
                 'source': self.source, 'workspace': window.project_state(),
                 'project': str(window.project_path) if window.project_path else None, 'dirty': window.dirty,
             })
-            layer = self.video_layer(window)
-            if layer:
-                source = layer.source
-                frame = min(source.last, max(source.first, window.frame - layer.offset))
-                atomic_json(self.directory / 'return.json', {
-                    'source': self.source, 'positionSeconds': (frame - source.first) / source.fps,
-                })
         except OSError as exc:
             window.statusBar().showMessage(f'VFX 구성을 임시 저장할 수 없습니다: {exc}')
+
+    def save_return(self, window, action):
+        position = None
+        layer = self.video_layer(window)
+        if layer:
+            source = layer.source
+            frame = min(source.last, max(source.first, window.frame - layer.offset))
+            position = (frame - source.first) / source.fps
+        try:
+            atomic_json(self.directory / 'return.json', {
+                'requestId': self.request.get('requestId'), 'action': action,
+                'source': self.source, 'positionSeconds': position,
+            })
+        except OSError as exc:
+            if self.resident:
+                self.shutdown()
+            window.statusBar().showMessage(f'영상 모드에 위치를 전달할 수 없습니다: {exc}')

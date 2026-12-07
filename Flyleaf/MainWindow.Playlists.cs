@@ -123,6 +123,7 @@ public partial class MainWindow
     {
         if (e.PropertyName == nameof(FlyleafQueue.Revision)) UpdatePlaylistStatus();
         if (e.PropertyName == nameof(FlyleafQueue.IsAutoAdvancing)) UpdateHeaderVisibility();
+        if (e.PropertyName == nameof(FlyleafQueue.IsOpening)) ScheduleVfxRestore();
     }
     void UpdatePlaylistStatus()
     {
@@ -164,6 +165,7 @@ public partial class MainWindow
             playlistIdle = null;
             if (!playlistDisposed) MediaElement.PlaylistActionsAvailable = true;
             UpdatePlaylistStatus();
+            ScheduleVfxRestore();
             if (closeAfterPlaylistOperation) { closeAfterPlaylistOperation = false; _ = Dispatcher.BeginInvoke(new Action(() => { if (!playlistDisposed) Close(); })); }
         }
     }

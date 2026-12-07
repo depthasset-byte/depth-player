@@ -20,15 +20,49 @@ public partial class MainWindow
 {
     static readonly TimeSpan VfxSlowStartup = TimeSpan.FromSeconds(15);
     static readonly TimeSpan VfxStartupTimeout = TimeSpan.FromSeconds(60);
+    static readonly TimeSpan VfxPollInterval = TimeSpan.FromMilliseconds(40);
 
     readonly string vfxSessionDirectory = Path.Combine(Path.GetTempPath(), "DepthPlayer-VFX", Guid.NewGuid().ToString("N"));
     CancellationTokenSource? vfxTransition;
     Process? vfxProcess;
+    int vfxWindowPid;
     bool vfxHostHidden, vfxResumePlayback, vfxDisposed;
+    bool vfxInitialized, vfxRestorePending, vfxRestoreDeferred;
 
     internal bool IsVfxModeActive => vfxTransition != null;
+    internal bool HasPendingVfxRestore => vfxRestorePending;
 
-    void InitializeVfxMode() => InputManager.Current.PreProcessInput += Vfx_PreProcessInput;
+    void InitializeVfxMode()
+    {
+        vfxInitialized = true;
+        InputManager.Current.PreProcessInput += Vfx_PreProcessInput;
+    }
+
+    internal void RequestVfxRestore()
+    {
+        vfxRestorePending = true;
+        ScheduleVfxRestore();
+    }
+
+    internal void ResumeVfxRestore()
+    {
+        vfxRestoreDeferred = false;
+        ScheduleVfxRestore();
+    }
+
+    void ScheduleVfxRestore()
+    {
+        if (!vfxRestorePending || vfxDisposed) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+        {
+            if (!vfxRestorePending || vfxRestoreDeferred || !vfxInitialized || vfxDisposed ||
+                !IsVisible || suHiddenToTray || WindowState == WindowState.Minimized ||
+                playlistOperation || MediaElement.Queue.IsOpening || Player.Status == Status.Opening ||
+                vfxTransition != null)
+                return;
+            ToggleVfxMode();
+        }));
+    }
 
     void Vfx_PreProcessInput(object sender, PreProcessInputEventArgs e)
     {
@@ -71,6 +105,7 @@ public partial class MainWindow
             CancelVfxStartup();
             return;
         }
+        vfxRestorePending = false;
         await RunVfxModeAsync();
     }
 
@@ -90,43 +125,65 @@ public partial class MainWindow
         using var transition = new CancellationTokenSource();
         vfxTransition = transition;
         var cancellation = transition.Token;
+        bool keepResident = false;
+        bool closeRequested = false;
         int? returnPosition = null;
         string? error = null;
         try
         {
             VfxModeCheck.IsChecked = true;
             ShowVfxStatus("VFX 모드를 여는 중…", loading: true);
-            var startInfo = CreateVfxProcessStartInfo();
-            vfxResumePlayback = Player.IsPlaying || Player.Status == Status.Opening;
+            vfxResumePlayback = suResumeOnShow || Player.IsPlaying || Player.Status == Status.Opening;
+            suResumeOnShow = false;
             if (Player.IsPlaying) Player.Pause();
             Directory.CreateDirectory(vfxSessionDirectory);
             string readyFile = Path.Combine(vfxSessionDirectory, "ready.json");
             string returnFile = Path.Combine(vfxSessionDirectory, "return.json");
             File.Delete(readyFile);
             File.Delete(returnFile);
-            var request = new
+            string? source = GetLocalVfxSource();
+            double positionSeconds = Player.CanPlay ? Math.Max(0, Player.CurTime) / (double)TimeSpan.TicksPerSecond : 0;
+            var startupTime = Stopwatch.StartNew();
+            string requestId = await WriteVfxRequestAsync(source, positionSeconds, cancellation);
+            bool reused = vfxProcess is { HasExited: false };
+            var process = GetOrStartVfxProcess();
+            int? readyPid = await WaitForVfxStartupAsync(process, readyFile, requestId, startupTime, cancellation);
+            if (readyPid == null && reused)
             {
-                source = GetLocalVfxSource(),
-                positionSeconds = Player.CanPlay ? Math.Max(0, Player.CurTime) / (double)TimeSpan.TicksPerSecond : 0,
-                ownerPid = Environment.ProcessId
-            };
-            await File.WriteAllTextAsync(Path.Combine(vfxSessionDirectory, "request.json"),
-                JsonSerializer.Serialize(request), cancellation);
-            cancellation.ThrowIfCancellationRequested();
-
-            var process = Process.Start(startInfo) ?? throw new InvalidOperationException("VFX process failed to start.");
-            vfxProcess = process;
-            await WaitForVfxStartupAsync(process, readyFile, cancellation);
+                // 상주 창의 대기 종료가 재진입과 겹친 경우 새 프로세스로 한 번 다시 요청합니다.
+                requestId = await WriteVfxRequestAsync(source, positionSeconds, cancellation);
+                process = GetOrStartVfxProcess();
+                readyPid = await WaitForVfxStartupAsync(process, readyFile, requestId, startupTime, cancellation);
+            }
+            if (readyPid == null)
+                throw new InvalidOperationException($"VFX process exited before startup ({process.ExitCode}).");
             cancellation.ThrowIfCancellationRequested();
 
             if (Player.IsPlaying) Player.Pause();
             VfxStatusOverlay.Visibility = Visibility.Collapsed;
             vfxHostHidden = true;
+            vfxWindowPid = readyPid.Value;
             Hide();
             FocusVfxMode();
-            await process.WaitForExitAsync(cancellation);
-            if (process.ExitCode != 0) error = "VFX 모드가 예기치 않게 종료됐습니다.";
-            else if (!vfxDisposed) returnPosition = ReadVfxReturnPosition(returnFile, request.source);
+            App.Instance.RememberVfxMode(true);
+            using var result = await WaitForVfxReturnAsync(process, returnFile, requestId, cancellation);
+            if (result == null)
+                error = "VFX 모드가 예기치 않게 종료됐습니다.";
+            else
+            {
+                var reply = result.RootElement;
+                string? action = reply.TryGetProperty("action", out var value) && value.ValueKind == JsonValueKind.String
+                    ? value.GetString() : null;
+                if (action is "video" or "close")
+                {
+                    keepResident = true;
+                    closeRequested = action == "close";
+                    returnPosition = ReadVfxReturnPosition(reply, source);
+                    App.Instance.RememberVfxMode(closeRequested);
+                }
+                else
+                    error = "VFX 모드의 종료 상태를 확인할 수 없습니다.";
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (FileNotFoundException ex)
@@ -146,36 +203,74 @@ public partial class MainWindow
         }
         finally
         {
-            if (!vfxHostHidden) StopVfxProcess(force: true);
-            vfxProcess?.Dispose();
-            vfxProcess = null;
+            if (!keepResident) await StopVfxProcessAsync();
             vfxTransition = null;
             bool restoreWindow = vfxHostHidden;
             vfxHostHidden = false;
-            bool resumeVideo = vfxResumePlayback;
+            vfxWindowPid = 0;
+            if (!vfxDisposed) CompleteVfxTransition(restoreWindow, closeRequested, returnPosition, error);
             vfxResumePlayback = false;
-            if (!vfxDisposed)
+        }
+    }
+
+    void CompleteVfxTransition(bool restoreWindow, bool closeRequested, int? returnPosition, string? error)
+    {
+        VfxModeCheck.IsChecked = false;
+        VfxStatusOverlay.Visibility = Visibility.Collapsed;
+        bool seek = Player.CanPlay && returnPosition is int position &&
+            Math.Abs(Player.CurTime / TimeSpan.TicksPerMillisecond - position) > 1;
+        if (closeRequested)
+        {
+            if (seek) Player.SeekAccurate(returnPosition!.Value);
+            vfxRestorePending = true;
+            Close();
+            if (suHiddenToTray || vfxDisposed) return;
+            vfxRestorePending = false;
+        }
+        if (restoreWindow)
+        {
+            Show();
+            Activate();
+        }
+        if (!suHiddenToTray && Player.CanPlay)
+        {
+            if (seek && !closeRequested)
             {
-                VfxModeCheck.IsChecked = false;
-                if (restoreWindow)
-                {
-                    Show();
-                    Activate();
-                }
-                if (!suHiddenToTray && Player.CanPlay)
-                {
-                    if (returnPosition is int position && Math.Abs(Player.CurTime / TimeSpan.TicksPerMillisecond - position) > 1)
-                    {
-                        if (resumeVideo) Player.SeekAccurateAndPlay(position);
-                        else Player.SeekAccurate(position);
-                    }
-                    else if (resumeVideo) Player.Play();
-                }
-                if (error != null && !suHiddenToTray)
-                    ShowVfxStatus(error, loading: false);
-                else
-                    VfxStatusOverlay.Visibility = Visibility.Collapsed;
-                if (IsVisible) MediaElement.FocusPlayback();
+                if (vfxResumePlayback) Player.SeekAccurateAndPlay(returnPosition!.Value);
+                else Player.SeekAccurate(returnPosition!.Value);
+            }
+            else if (vfxResumePlayback) Player.Play();
+        }
+        if (error != null && !suHiddenToTray) ShowVfxStatus(error, loading: false);
+        if (IsVisible) MediaElement.FocusPlayback();
+    }
+
+    Process GetOrStartVfxProcess()
+    {
+        if (vfxProcess is { HasExited: false }) return vfxProcess;
+        vfxProcess?.Dispose();
+        vfxProcess = null;
+        File.Delete(Path.Combine(vfxSessionDirectory, "shutdown.json"));
+        return vfxProcess = Process.Start(CreateVfxProcessStartInfo())
+            ?? throw new InvalidOperationException("VFX process failed to start.");
+    }
+
+    async Task<string> WriteVfxRequestAsync(string? source, double positionSeconds, CancellationToken cancellation)
+    {
+        string requestId = Guid.NewGuid().ToString("N");
+        string file = Path.Combine(vfxSessionDirectory, "request.json");
+        string json = JsonSerializer.Serialize(new { requestId, source, positionSeconds, ownerPid = Environment.ProcessId });
+        for (int attempt = 0; ; attempt++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            try
+            {
+                SettingsFile.Write(file, json);
+                return requestId;
+            }
+            catch (IOException) when (attempt < 2)
+            {
+                await Task.Delay(VfxPollInterval, cancellation);
             }
         }
     }
@@ -204,6 +299,7 @@ public partial class MainWindow
         if (script != null) info.ArgumentList.Add(script);
         info.ArgumentList.Add("--host-session");
         info.ArgumentList.Add(vfxSessionDirectory);
+        info.ArgumentList.Add("--resident");
         return info;
     }
 
@@ -223,17 +319,14 @@ public partial class MainWindow
         return null;
     }
 
-    int? ReadVfxReturnPosition(string file, string? openedSource)
+    int? ReadVfxReturnPosition(JsonElement root, string? openedSource)
     {
         if (openedSource == null || !Player.CanPlay || Player.IsLive ||
-            !string.Equals(openedSource, GetLocalVfxSource(), StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+            !string.Equals(openedSource, GetLocalVfxSource(), StringComparison.OrdinalIgnoreCase))
             return null;
         try
         {
-            using var response = JsonDocument.Parse(File.ReadAllText(file));
-            var root = response.RootElement;
-            if (root.ValueKind != JsonValueKind.Object ||
-                !root.TryGetProperty("source", out var source) || source.ValueKind != JsonValueKind.String ||
+            if (!root.TryGetProperty("source", out var source) || source.ValueKind != JsonValueKind.String ||
                 !string.Equals(Path.GetFullPath(source.GetString()!), openedSource, StringComparison.OrdinalIgnoreCase) ||
                 !root.TryGetProperty("positionSeconds", out var position) || position.ValueKind != JsonValueKind.Number ||
                 !position.TryGetDouble(out var seconds) || !double.IsFinite(seconds))
@@ -251,23 +344,61 @@ public partial class MainWindow
         }
     }
 
-    async Task WaitForVfxStartupAsync(Process process, string readyFile, CancellationToken cancellation)
+    static JsonDocument? ReadVfxMessage(string file, string requestId)
     {
-        var elapsed = Stopwatch.StartNew();
+        if (!File.Exists(file)) return null;
+        try
+        {
+            using var stream = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var message = JsonDocument.Parse(stream);
+            if (message.RootElement.ValueKind == JsonValueKind.Object &&
+                message.RootElement.TryGetProperty("requestId", out var id) &&
+                id.ValueKind == JsonValueKind.String && id.ValueEquals(requestId))
+                return message;
+            message.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Trace.TraceWarning(ex.ToString());
+        }
+        return null;
+    }
+
+    async Task<int?> WaitForVfxStartupAsync(Process process, string readyFile, string requestId,
+        Stopwatch elapsed, CancellationToken cancellation)
+    {
         bool informed = false;
         while (!process.HasExited)
         {
             cancellation.ThrowIfCancellationRequested();
-            if (File.Exists(readyFile)) return;
+            using var ready = ReadVfxMessage(readyFile, requestId);
+            if (ready != null)
+            {
+                var message = ready.RootElement;
+                return message.TryGetProperty("pid", out var pid) && pid.ValueKind == JsonValueKind.Number &&
+                    pid.TryGetInt32(out int value) && value > 0 ? value : process.Id;
+            }
             if (elapsed.Elapsed >= VfxStartupTimeout) throw new TimeoutException("VFX startup timed out.");
             if (!informed && elapsed.Elapsed >= VfxSlowStartup)
             {
                 ShowVfxStatus("VFX 화면 준비에 시간이 걸리고 있습니다. 계속 기다리거나 취소할 수 있습니다.", loading: true);
                 informed = true;
             }
-            await Task.Delay(100, cancellation);
+            await Task.Delay(VfxPollInterval, cancellation);
         }
-        throw new InvalidOperationException($"VFX process exited before startup ({process.ExitCode}).");
+        return null;
+    }
+
+    static async Task<JsonDocument?> WaitForVfxReturnAsync(Process process, string file, string requestId, CancellationToken cancellation)
+    {
+        while (true)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var result = ReadVfxMessage(file, requestId);
+            if (result != null) return result;
+            if (process.HasExited) return ReadVfxMessage(file, requestId);
+            await Task.Delay(VfxPollInterval, cancellation);
+        }
     }
 
     void ShowVfxStatus(string message, bool loading)
@@ -299,8 +430,11 @@ public partial class MainWindow
         if (!vfxHostHidden || vfxProcess == null) return false;
         try
         {
-            vfxProcess.Refresh();
-            nint handle = vfxProcess.MainWindowHandle;
+            using var windowProcess = vfxWindowPid != 0 && vfxWindowPid != vfxProcess.Id
+                ? Process.GetProcessById(vfxWindowPid) : null;
+            var process = windowProcess ?? vfxProcess;
+            process.Refresh();
+            nint handle = process.MainWindowHandle;
             if (handle != 0)
             {
                 const int restore = 9;
@@ -308,7 +442,7 @@ public partial class MainWindow
                 SetForegroundWindow(handle);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
         {
             Trace.TraceWarning(ex.ToString());
         }
@@ -319,18 +453,30 @@ public partial class MainWindow
     {
         vfxDisposed = true;
         InputManager.Current.PreProcessInput -= Vfx_PreProcessInput;
-        StopVfxProcess(force: !vfxHostHidden);
         vfxTransition?.Cancel();
+        _ = StopVfxProcessAsync();
     }
 
-    void StopVfxProcess(bool force)
+    async Task StopVfxProcessAsync()
     {
-        if (vfxProcess == null) return;
+        using var process = vfxProcess;
+        vfxProcess = null;
+        if (process == null) return;
         try
         {
-            if (vfxProcess.HasExited) return;
-            if (force) vfxProcess.Kill(entireProcessTree: true);
-            else vfxProcess.CloseMainWindow();
+            if (process.HasExited) return;
+            try
+            {
+                SettingsFile.Write(Path.Combine(vfxSessionDirectory, "shutdown.json"),
+                    JsonSerializer.Serialize(new { ownerPid = Environment.ProcessId }));
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning(ex.ToString());
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
         {

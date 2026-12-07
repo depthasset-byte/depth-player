@@ -272,6 +272,7 @@ public partial class MainWindow : Window
         // The native surface/overlay now exist; startup focus can still belong
         // to the owner, which does not receive the host's playback key handlers.
         MediaElement.FocusPlayback();
+        ScheduleVfxRestore();
     }
 
     bool CanCapturePanelLayout => IsLoaded && panelLayoutBaseline != null && closingPanels == null && !restoringPanelLayout &&
@@ -388,7 +389,10 @@ public partial class MainWindow : Window
     void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(Player.Status))
+        {
             PauseVideoInVfxMode();
+            ScheduleVfxRestore();
+        }
         if (e.PropertyName is nameof(Player.CanPlay) or nameof(Player.Status))
             UpdateHeaderVisibility();
     }
@@ -953,15 +957,18 @@ public partial class MainWindow : Window
         UpdateWindowActions();
         MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
         MaximizeButton.ToolTip = maximized ? "이전 크기로 복원" : "최대화";
+        ScheduleVfxRestore();
     }
 
-    internal void ActivateFromTray()
+    internal void ActivateFromTray(bool restoreMode = true)
     {
         if (FocusVfxMode()) return;
+        if (!restoreMode) vfxRestoreDeferred = true;
         RestoreFromTray(); // Su: X로 숨겨 둔 창이면 그대로 다시 보여 줌
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         MediaElement.FocusPlayback();
+        if (restoreMode) ScheduleVfxRestore();
     }
 
     void QueueSearch_Click(object sender, RoutedEventArgs e) => MediaElement.ShowQueueSearch();

@@ -45,6 +45,11 @@ class Viewer(QGraphicsView):
         if self.auto_fit:
             self.fit()
 
+    def clear_pixels(self):
+        self.item.setPixmap(QPixmap())
+        self.scene().setSceneRect(QRectF())
+        self.set_marks([])
+
     def fit(self):
         if not self.item.pixmap().isNull():
             self.fitInView(self.item.boundingRect(), Qt.AspectRatioMode.KeepAspectRatio)

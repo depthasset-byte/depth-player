@@ -148,10 +148,11 @@ public class NewWindowOptions : NotifyPropertyChanged
 
 public sealed class StartupOptions : NotifyPropertyChanged
 {
-    bool singleInstance = true, keepInTray = true, allowTransparency;
+    bool singleInstance = true, keepInTray = true, allowTransparency, lastUsedVfxMode;
     public bool SingleInstance { get => singleInstance; set => Set(ref singleInstance, value); }
     public bool KeepInTray { get => keepInTray; set => Set(ref keepInTray, value); }
     public bool AllowTransparency { get => allowTransparency; set => Set(ref allowTransparency, value); }
+    public bool LastUsedVfxMode { get => lastUsedVfxMode; set => Set(ref lastUsedVfxMode, value); }
 }
 
 public class AppConfig : NotifyPropertyChanged

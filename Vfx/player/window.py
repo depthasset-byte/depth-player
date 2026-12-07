@@ -6,6 +6,7 @@ import os
 import time
 import threading
 import traceback
+from contextlib import contextmanager
 from dataclasses import asdict, fields
 from pathlib import Path
 
@@ -16,7 +17,6 @@ import PyOpenColorIO as ocio
 from PIL import Image, ImageDraw
 from PySide6.QtCore import Qt, QEvent, QObject, Signal, QRunnable, QThreadPool, QTimer, QUrl, QStandardPaths
 from PySide6.QtGui import QAction, QKeySequence, QImage, QDesktopServices, QFontDatabase, QFont
-from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QDoubleSpinBox, QSpinBox, QSlider, QCheckBox, QFileDialog, QDockWidget,
@@ -76,7 +76,7 @@ class PlayerWindow(QMainWindow):
     def __init__(self, host_session=None):
         super().__init__()
         self.host_session = host_session
-        self.host_source = None
+        self.host_shutdown = False
         self.returning = False
         self.cancel_background = None
         self.undo_stack, self.redo_stack = [], []
@@ -103,6 +103,8 @@ class PlayerWindow(QMainWindow):
         self.direction, self.playing = 1, False
         self.busy, self.pending = False, False
         self.serial = 0
+        self.rendered_serial = -1
+        self._defer_rendering = False
         self.last_image = None
         self.last_display = None
         self.annotations = {}
@@ -110,11 +112,8 @@ class PlayerWindow(QMainWindow):
         self.dirty = False
         self.jobs = set()
         self._updating = False
-        self.audio_player = QMediaPlayer(self)
-        self.audio_output = QAudioOutput(self)
-        self.audio_player.setAudioOutput(self.audio_output)
-        self.audio_output.setVolume(.7)
-        self.audio_player.errorOccurred.connect(self.audio_error)
+        self.audio_player = None
+        self.audio_output = None
         self.audio_active = False
         self.audio_layer = None
         self.timer = QTimer(self)
@@ -141,24 +140,68 @@ class PlayerWindow(QMainWindow):
             return True
         return super().eventFilter(obj, event)
 
-    def return_to_video(self):
+    def return_to_video(self, action='video'):
         if self.returning:
             return
+        self.prepare_host_exit()
+        if self.host_session.resident:
+            self.host_session.suspend(action)
+        else:
+            self.finish_return()
+
+    def prepare_host_exit(self):
         self.returning = True
         self.stop()
         self.pending = False
         self.watch_timer.stop()
         self.mode_checkbox.setEnabled(False)
-        self.statusBar().showMessage('영상 모드로 전환 중…')
         if self.cancel_background:
             self.cancel_background()
+
+    def shutdown_host(self):
+        self.host_shutdown = True
+        self.prepare_host_exit()
         self.finish_return()
+
+    def resume_host(self):
+        self.returning = False
+        self.mode_checkbox.blockSignals(True)
+        self.mode_checkbox.setChecked(True)
+        self.mode_checkbox.blockSignals(False)
+        self.mode_checkbox.setEnabled(True)
+        self.watch_timer.start()
+
+    def reset_host_workspace(self):
+        self.layers.clear()
+        self.view = View()
+        self.project_path = None
+        self.annotations.clear()
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        self.last_display = self.last_image = self.last_gpu = None
+        self.rendered_serial = -1
+        self.serial += 1
+        self.pending = False
+        if hasattr(self, 'last_error'):
+            del self.last_error
+        self.dirty = False
+        self.viewer.clear_pixels()
+        self.info_label.setText('시퀀스 검수 · 부동소수점 합성')
+        self.statusBar().showMessage('파일을 끌어 놓거나 Ctrl+L로 영상·시퀀스를 추가하세요.')
+        self.repeat.setCurrentIndex(0)
+        self.fps.setValue(24)
+        self.auto_update.setChecked(False)
+        self.audio_check.setChecked(False)
+        self.refresh_layers(-1)
+        self.sync_view_controls()
+        self.update_range()
 
     def finish_return(self):
         if self.pool.activeThreadCount() or self.busy:
             QTimer.singleShot(30, self.finish_return)
             return
-        self.close()
+        if self.close() and self.host_shutdown:
+            QApplication.instance().quit()
 
     def button(self, text, callback, tip='', check=False):
         b = QPushButton(text)
@@ -337,7 +380,7 @@ class PlayerWindow(QMainWindow):
         self.volume = QSlider(Qt.Orientation.Horizontal)
         self.volume.setRange(0,100);self.volume.setValue(70)
         self.volume.setToolTip('오디오 음량')
-        self.volume.valueChanged.connect(lambda value: self.audio_output.setVolume(value/100))
+        self.volume.valueChanged.connect(self.change_volume)
         lv.addWidget(self.volume)
         layer_dock.setWidget(layer_widget)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, layer_dock)
@@ -714,6 +757,7 @@ class PlayerWindow(QMainWindow):
             chosen=self.selected()
             if not chosen or chosen.source.kind!='video':chosen=next((l for l in self.layers if l.visible and l.source.kind=='video'),None)
             if chosen and chosen.source.metadata.get('audio'):
+                self.initialize_audio()
                 self.audio_layer=chosen
                 url=QUrl.fromLocalFile(chosen.source.path)
                 if self.audio_player.source()!=url:self.audio_player.setSource(url)
@@ -728,7 +772,22 @@ class PlayerWindow(QMainWindow):
         self.playing = False
         self.timer.stop()
         self.audio_active=False
-        self.audio_player.pause()
+        if self.audio_player:
+            self.audio_player.pause()
+
+    def initialize_audio(self):
+        if self.audio_player:
+            return
+        from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+        self.audio_player = QMediaPlayer(self)
+        self.audio_output = QAudioOutput(self)
+        self.audio_player.setAudioOutput(self.audio_output)
+        self.audio_player.errorOccurred.connect(self.audio_error)
+        self.change_volume(self.volume.value())
+
+    def change_volume(self, value):
+        if self.audio_output:
+            self.audio_output.setVolume(value / 100)
 
     def change_fps(self, value):
         if self.playing:
@@ -757,7 +816,7 @@ class PlayerWindow(QMainWindow):
         if self.audio_active and self.audio_layer:
             layer=self.audio_layer
             nxt=round(self.audio_player.position()*layer.source.fps/1000)+layer.source.first+layer.offset
-            if self.audio_player.mediaStatus()==QMediaPlayer.MediaStatus.EndOfMedia:nxt=end+1
+            if self.audio_player.mediaStatus() == self.audio_player.MediaStatus.EndOfMedia:nxt=end+1
         if nxt > end or nxt < start:
             if self.repeat.currentText() == '한 번': self.stop(); return
             if self.repeat.currentText() == '핑퐁':
@@ -786,7 +845,16 @@ class PlayerWindow(QMainWindow):
         if self.busy:
             self.pending = True
             return
-        self._render()
+        if not self._defer_rendering:
+            self._render()
+
+    @contextmanager
+    def defer_rendering(self):
+        previous, self._defer_rendering = self._defer_rendering, True
+        try:
+            yield
+        finally:
+            self._defer_rendering = previous
 
     def _render(self):
         self.busy,self.pending = True,False
@@ -820,7 +888,7 @@ class PlayerWindow(QMainWindow):
         job=Job(render)
         self.jobs.add(job)
         job.signals.done.connect(lambda result,j=job:self.render_done(j,result))
-        job.signals.failed.connect(lambda error,j=job:self.render_failed(j,error))
+        job.signals.failed.connect(lambda error,j=job:self.render_failed(j,serial,error))
         self.pool.start(job)
 
     def render_done(self, job, result):
@@ -832,6 +900,7 @@ class PlayerWindow(QMainWindow):
             if hasattr(self, 'last_error'):
                 del self.last_error
             self.last_image,self.last_display=image,rgb
+            self.rendered_serial = serial
             self.last_gpu=None if engine.get('cpu') else engine
             self.viewer.set_pixels(rgb)
             self.viewer.set_marks(self.annotations.get(str(frame),[]))
@@ -847,12 +916,13 @@ class PlayerWindow(QMainWindow):
             self.frame_presented.emit(frame,time.perf_counter(),kind)
         if self.pending: self._render()
 
-    def render_failed(self, job, error):
+    def render_failed(self, job, serial, error):
         self.jobs.discard(job)
         self.busy=False
-        self.stop()
-        self.statusBar().showMessage('표시 실패: '+error.strip().splitlines()[-1])
-        self.last_error=error
+        if serial == self.serial:
+            self.stop()
+            self.statusBar().showMessage('표시 실패: '+error.strip().splitlines()[-1])
+            self.last_error=error
         if self.pending: self._render()
 
     def pixel_probe(self,x,y):
@@ -1571,16 +1641,17 @@ class PlayerWindow(QMainWindow):
 
     def closeEvent(self,event):
         self.stop()
-        if self.host_session and not self.returning:
+        if self.host_session and not self.host_shutdown and not self.returning:
             event.ignore()
-            QTimer.singleShot(0, self.return_to_video)
+            QTimer.singleShot(0, lambda: self.return_to_video('close'))
             return
         if not self.host_session and not self.confirm_replace():event.ignore();return
         if self.pool.activeThreadCount() or self.busy:
             QMessageBox.information(self,'작업 진행 중','현재 읽기·내보내기가 끝나거나 취소된 뒤 종료하세요.')
             event.ignore();return
         if self.host_session:
-            self.host_session.save(self)
+            if not self.host_session.resident:
+                self.host_session.save(self)
             QApplication.instance().removeEventFilter(self)
         self.renderer.decoder.clear()
         self.gpu.close()

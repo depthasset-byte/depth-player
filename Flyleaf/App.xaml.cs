@@ -65,7 +65,7 @@ public partial class App : Application
         return !downloads.HasPending;
     }
 
-    internal MainWindow OpenWindow(MainWindow? source = null)
+    internal MainWindow OpenWindow(MainWindow? source = null, bool restoreVfxMode = true)
     {
         source?.CaptureProfile();
         source?.CaptureWindowDefaults();
@@ -80,7 +80,19 @@ public partial class App : Application
             window.OffsetFrom(source);
         }
         window.Show();
+        if (restoreVfxMode && Config.Startup.LastUsedVfxMode) window.RequestVfxRestore();
         return window;
+    }
+
+    internal void RememberVfxMode(bool enabled)
+    {
+        if (Config.Startup.LastUsedVfxMode == enabled) return;
+        Config.Startup.LastUsedVfxMode = enabled;
+        try { store.Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            System.Diagnostics.Trace.TraceWarning(ex.ToString());
+        }
     }
 
     internal void ActivatePlayerWindow(MainWindow window)
@@ -131,8 +143,9 @@ public partial class App : Application
     {
         while (trayCloseCompletion != null) await trayCloseCompletion.Task;
         if (exiting) return;
-        var target = activePlayerWindow is { IsVfxModeActive: false } videoWindow ? videoWindow
-            : Windows.OfType<MainWindow>().LastOrDefault(window => !window.IsVfxModeActive) ?? OpenWindow();
+        var target = activePlayerWindow is { IsVfxModeActive: false, HasPendingVfxRestore: false } videoWindow ? videoWindow
+            : Windows.OfType<MainWindow>().LastOrDefault(window => !window.IsVfxModeActive && !window.HasPendingVfxRestore)
+                ?? OpenWindow(restoreVfxMode: false);
         target.ActivateFromTray();
         target.ShowDownloads();
     }
@@ -184,12 +197,22 @@ public partial class App : Application
         if (!request.NewWindow && request.Inputs is [var input] && Utils.ExtensionsSubtitles.Contains(Utils.GetUrlExtention(input)))
             target = previousVideo is { Player.Video.IsOpened: true } ? previousVideo
                 : videoWindows.FirstOrDefault(window => window.Player.Video.IsOpened) ?? previousVideo;
-        target ??= OpenWindow(request.NewWindow ? previous : null);
-        if (request.StartMinimized && request.Inputs.Length == 0)
+        bool created = target == null;
+        bool opensMedia = request.Inputs.Length > 0;
+        target ??= OpenWindow(request.NewWindow ? previous : null, restoreVfxMode: !opensMedia);
+        if (request.StartMinimized && !opensMedia)
             target.WindowState = WindowState.Minimized;
         else
-            target.ActivateFromTray();
-        if (request.Inputs.Length > 0) await target.OpenLaunchInputsAsync(request.Inputs);
+            target.ActivateFromTray(restoreMode: !opensMedia);
+        if (opensMedia)
+        {
+            try { await target.OpenLaunchInputsAsync(request.Inputs); }
+            finally
+            {
+                if (created && Config.Startup.LastUsedVfxMode) target.RequestVfxRestore();
+                target.ResumeVfxRestore();
+            }
+        }
     }
 
     static Config CreateDefaultPlayerConfig()

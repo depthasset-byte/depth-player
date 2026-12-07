@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from player.atomic import atomic_json
 from player.host import HostSession
 from player.window import PlayerWindow
 
@@ -59,3 +60,65 @@ def test_switch_saves_frame_and_restores_workspace(tmp_path, monkeypatch):
     assert restored.view.wipe_y == .35
     QTest.mouseClick(restored.mode_checkbox, Qt.MouseButton.LeftButton)
     wait(app, lambda: not restored.isVisible())
+
+
+def test_resident_host_reuses_rendered_frame_and_closes(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.setenv('DEPTH_PLAYER_GPU', '0')
+    app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    request_file = tmp_path / 'request.json'
+    request = {'source': str(SAMPLE), 'positionSeconds': .5, 'ownerPid': os.getpid(), 'requestId': 'first'}
+    atomic_json(request_file, request)
+    session = HostSession(tmp_path, resident=True)
+    window = PlayerWindow(session)
+    session.start(window)
+    wait(app, lambda: session.ready)
+    assert window.isVisible()
+    image = window.last_display
+    serial = window.rendered_serial
+    window.activateWindow()
+    QTest.keyClick(window.viewer, Qt.Key.Key_Tab)
+    wait(app, lambda: not window.isVisible())
+    returned = json.loads((tmp_path / 'return.json').read_text(encoding='utf-8'))
+    assert returned['requestId'] == 'first'
+    assert returned['action'] == 'video'
+
+    atomic_json(request_file, {**request, 'requestId': 'second'})
+    wait(app, lambda: session.ready and window.isVisible())
+    assert window.last_display is image
+    assert window.rendered_serial == serial
+    assert json.loads((tmp_path / 'ready.json').read_text(encoding='utf-8'))['requestId'] == 'second'
+
+    window.mode_checkbox.click()
+    assert not window.isVisible()
+    atomic_json(request_file, {**request, 'requestId': 'third', 'positionSeconds': .65})
+    wait(app, lambda: session.ready and window.isVisible())
+    assert window.rendered_serial > serial
+    assert window.last_display is not image
+    window.close()
+    wait(app, lambda: session.ending and not window.isVisible())
+    returned = json.loads((tmp_path / 'return.json').read_text(encoding='utf-8'))
+    assert returned['requestId'] == 'third'
+    assert returned['action'] == 'close'
+
+
+def test_resident_host_clears_layers_for_changed_source(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.setenv('DEPTH_PLAYER_GPU', '0')
+    app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    request_file = tmp_path / 'request.json'
+    request = {'source': str(SAMPLE), 'positionSeconds': 0, 'ownerPid': os.getpid(), 'requestId': 'first'}
+    atomic_json(request_file, request)
+    session = HostSession(tmp_path, resident=True)
+    window = PlayerWindow(session)
+    session.start(window)
+    wait(app, lambda: session.ready)
+    assert window.layers and window.last_display is not None
+    window.mode_checkbox.click()
+    atomic_json(request_file, {**request, 'requestId': 'empty', 'source': None})
+    wait(app, lambda: session.ready and window.isVisible())
+    assert not window.layers and window.last_display is None
+    atomic_json(tmp_path / 'shutdown.json', {'ownerPid': os.getpid()})
+    wait(app, lambda: session.ending and not window.isVisible())

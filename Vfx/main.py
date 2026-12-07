@@ -14,7 +14,10 @@ def main():
     app.setApplicationName('Depth Player')
     app.setOrganizationName('Depth')
     args = sys.argv[1:]
-    hosted = len(args) == 2 and args[0] == '--host-session'
+    hosted = len(args) >= 2 and args[0] == '--host-session'
+    resident = hosted and '--resident' in args[2:]
+    if resident:
+        app.setQuitOnLastWindowClosed(False)
     def report_error(kind,value,tb):
         import traceback
         from PySide6.QtWidgets import QMessageBox
@@ -30,14 +33,15 @@ def main():
             QMessageBox.warning(None,'뎁스플레이어 오류',str(value))
     sys.excepthook=report_error
     try:
-        session = HostSession(args[1]) if hosted else None
+        session = HostSession(args[1], resident=resident) if hosted else None
         window = PlayerWindow(host_session=session)
     except Exception:
         if not hosted:
             raise
         report_error(*sys.exc_info())
         return 1
-    window.show()
+    if not resident:
+        window.show()
     if session:
         QTimer.singleShot(0, lambda: session.start(window))
     elif '--verify' in args:
