@@ -10,10 +10,10 @@ namespace Flyleaf;
 public partial class App : Application
 {
     public static App Instance => (App)Current;
-    public static string DisplayTitle { get; } = $"Su플레이어 {typeof(App).Assembly.GetName().Version!.ToString(3)}";
+    public static string DisplayTitle { get; } = $"뎁스플레이어 {typeof(App).Assembly.GetName().Version!.ToString(3)}";
     public AppConfig Config => store.Application;
     static readonly string AppDataDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuPlayer");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DepthPlayer");
     public string SettingsDirectory => AppDataDirectory;
     ConfigStore store = null!;
     MainWindow? activePlayerWindow;
@@ -245,7 +245,7 @@ public partial class App : Application
                 FileAssociations.Apply(FileAssociations.Groups.First(group => group.Label == "영상").Extensions);
                 FileAssociations.OpenWindowsDefaults();
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "Su플레이어 기본 앱 등록", MessageBoxButton.OK, MessageBoxImage.Error); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "뎁스플레이어 기본 앱 등록", MessageBoxButton.OK, MessageBoxImage.Error); }
             Shutdown();
             return;
         }
@@ -253,7 +253,7 @@ public partial class App : Application
         Task.Run(FileAssociations.EnsureOpenWith); // Su: 오른쪽 클릭 '연결 프로그램' 목록에 자동 등록
 
         FactoryEngine = CreateDefaultEngineConfig();
-        Flyleaf.Controls.WPF.FlyleafAlbums.StorePath = Path.Combine(SettingsDirectory, "SuPlayer.Albums.json"); // Su: 앨범 저장 위치
+        Flyleaf.Controls.WPF.FlyleafAlbums.StorePath = Path.Combine(SettingsDirectory, "DepthPlayer.Albums.json"); // Su: 앨범 저장 위치
         store = new(SettingsDirectory);
         store.LoadBeforeEngine(CreateDefaultEngineConfig);
         UseTransparentWindows = Config.Startup.AllowTransparency;
@@ -299,7 +299,7 @@ public partial class App : Application
                 if (instance.ForwardAsync(launch).GetAwaiter().GetResult()) { Shutdown(); return; }
                 if (!instance.TryAcquire())
                 {
-                    MessageBox.Show("실행 중인 Su플레이어가 응답하지 않습니다.", "Su플레이어", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("실행 중인 뎁스플레이어가 응답하지 않습니다.", "뎁스플레이어", MessageBoxButton.OK, MessageBoxImage.Warning);
                     Shutdown(1);
                     return;
                 }
@@ -320,8 +320,8 @@ public partial class App : Application
         try { Engine.Start(store.Engine); }
         catch (Exception ex)
         {
-            MessageBox.Show($"Su플레이어 엔진을 초기화하지 못했습니다.\n\n{ex.Message}\n\n프로그램 폴더: {AppContext.BaseDirectory}",
-                "Su플레이어 시작 실패", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"뎁스플레이어 엔진을 초기화하지 못했습니다.\n\n{ex.Message}\n\n프로그램 폴더: {AppContext.BaseDirectory}",
+                "뎁스플레이어 시작 실패", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
         }

@@ -9,10 +9,10 @@ namespace Flyleaf;
 
 internal static class FileAssociations
 {
-    internal const string Handler = "SuPlayer.Media";
-    const string ApplicationName = "Su플레이어";
+    internal const string Handler = "DepthPlayer.Media";
+    const string ApplicationName = "뎁스플레이어";
     const string ApplicationsKey = @"Software\RegisteredApplications";
-    const string CapabilitiesKey = @"Software\SuPlayer\Capabilities";
+    const string CapabilitiesKey = @"Software\DepthPlayer\Capabilities";
     const string ClassesKey = @"Software\Classes";
     const string HandlerKey = ClassesKey + @"\" + Handler;
     const string FileTypesKey = CapabilitiesKey + @"\FileAssociations";
@@ -96,7 +96,7 @@ internal static class FileAssociations
     internal static void Apply(IEnumerable<string> selected)
     {
         if (Environment.ProcessPath is not { } executable || Path.GetFileName(executable).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("파일 연결을 관리하려면 SuPlayer.exe로 실행하세요.");
+            throw new InvalidOperationException("파일 연결을 관리하려면 DepthPlayer.exe로 실행하세요.");
         ApplyRegistration(Registry.CurrentUser, executable, selected);
         SHChangeNotify(0x08000000, 0, 0, 0); // SHCNE_ASSOCCHANGED, SHCNF_IDLIST
     }
@@ -115,7 +115,7 @@ internal static class FileAssociations
         if (currentHandler != null)
         {
             // Retain the handler after deselection so existing Windows defaults can still open it.
-            currentHandler.SetValue("", "Su플레이어 미디어 파일");
+            currentHandler.SetValue("", "뎁스플레이어 미디어 파일");
             using var defaultIcon = currentHandler.CreateSubKey("DefaultIcon");
             defaultIcon.SetValue("", icon);
             using var open = currentHandler.CreateSubKey(@"shell\open");
@@ -126,7 +126,7 @@ internal static class FileAssociations
 
         using var capabilities = user.CreateSubKey(CapabilitiesKey);
         capabilities.SetValue("ApplicationName", ApplicationName);
-        capabilities.SetValue("ApplicationDescription", "Su플레이어에서 미디어를 재생하고 재생목록을 엽니다.");
+        capabilities.SetValue("ApplicationDescription", "뎁스플레이어에서 미디어를 재생하고 재생목록을 엽니다.");
         capabilities.SetValue("ApplicationIcon", icon);
         using var fileTypes = capabilities.CreateSubKey("FileAssociations");
         var extensions = enabled.Concat(fileTypes.GetValueNames().Where(extension =>

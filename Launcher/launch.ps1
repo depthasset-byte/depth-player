@@ -1,0 +1,90 @@
+﻿param([switch]$CheckOnly)
+
+$ErrorActionPreference = 'Stop'
+$updater = Join-Path $PSScriptRoot 'Update-DepthPlayer.ps1'
+if ($CheckOnly) {
+    & $updater
+    exit
+}
+
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+[Windows.Forms.Application]::EnableVisualStyles()
+
+$form = New-Object Windows.Forms.Form
+$form.Text = '뎁스플레이어'
+$form.Size = New-Object Drawing.Size(500, 145)
+$form.StartPosition = 'CenterScreen'
+$form.FormBorderStyle = 'FixedDialog'
+$form.MaximizeBox = $false
+$form.MinimizeBox = $false
+$label = New-Object Windows.Forms.Label
+$label.SetBounds(18, 18, 450, 42)
+$label.Text = '뎁스플레이어 여는 중… 최신 버전을 확인하고 있습니다.'
+$bar = New-Object Windows.Forms.ProgressBar
+$bar.SetBounds(18, 69, 446, 14)
+$bar.Style = 'Marquee'
+$form.Controls.AddRange(@($label, $bar))
+
+$state = @{ Job = $null; Executable = ''; Notice = ''; Error = ''; Started = [DateTime]::UtcNow }
+$timer = New-Object Windows.Forms.Timer
+$timer.Interval = 250
+$form.add_Shown({
+    try {
+        $state.Job = Start-Job -FilePath $updater
+        $timer.Start()
+    } catch {
+        $state.Error = $_.Exception.Message
+        $form.Close()
+    }
+})
+$timer.add_Tick({
+    try {
+        if (-not $state.Executable -and $state.Job.State -notin @('Running', 'NotStarted')) {
+            $installation = Receive-Job $state.Job -ErrorAction Stop
+            if (-not $installation.Executable) { throw '설치 결과에서 실행 파일을 찾지 못했습니다.' }
+            $state.Executable = $installation.Executable
+            $state.Notice = $installation.Notice
+            $installedRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $state.Executable))
+            $running = Get-Process -Name DepthPlayer -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -and $_.Path.StartsWith($installedRoot + '\', [StringComparison]::OrdinalIgnoreCase) } |
+                Select-Object -First 1
+            if ($running -and $running.Path -ine $state.Executable) {
+                $state.Executable = $running.Path
+                $state.Notice = "새 버전 $($installation.Version)을 설치했습니다. 뎁스플레이어를 종료하고 뎁스허브에서 다시 열면 적용됩니다."
+            }
+            Start-Process -FilePath $state.Executable -WorkingDirectory (Split-Path -Parent $state.Executable) -WindowStyle Normal
+            $state.LaunchStarted = [DateTime]::UtcNow
+            $label.Text = '뎁스플레이어 창을 여는 중…'
+        }
+
+        if ($state.Executable) {
+            $window = Get-Process -Name DepthPlayer -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -ieq $state.Executable -and $_.MainWindowHandle -ne 0 }
+            if ($window) { $form.Close(); return }
+            if (([DateTime]::UtcNow - $state.LaunchStarted).TotalSeconds -ge 45) { throw '뎁스플레이어 창이 열리지 않았습니다.' }
+        }
+        if (([DateTime]::UtcNow - $state.Started).TotalSeconds -ge 15) {
+            $label.Text = '아직 여는 중입니다. 연결이 느리면 시간이 더 걸립니다. 창을 닫고 다시 시도할 수 있습니다.'
+        }
+    } catch {
+        $state.Error = $_.Exception.Message
+        $form.Close()
+    }
+})
+
+try { [void]$form.ShowDialog() }
+finally {
+    $timer.Dispose()
+    $form.Dispose()
+    if ($state.Job) {
+        if ($state.Job.State -eq 'Running') { Stop-Job $state.Job }
+        Remove-Job $state.Job -Force
+    }
+}
+if ($state.Error) {
+    [void][Windows.Forms.MessageBox]::Show("뎁스플레이어를 열지 못했습니다.`n$($state.Error)`n`n인터넷 연결을 확인한 뒤 뎁스허브에서 다시 열어 주세요.", '뎁스플레이어', 'OK', 'Error')
+    exit 1
+}
+if ($state.Notice) {
+    [void][Windows.Forms.MessageBox]::Show($state.Notice, '뎁스플레이어', 'OK', 'Information')
+}

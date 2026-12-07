@@ -8,7 +8,7 @@ namespace Flyleaf;
 // The class factory and its interfaces must be public for the COM callable wrapper.
 public static class ExplorerOpen
 {
-    internal const string ClassId = "{1E4ED613-96E7-4606-BD34-EE8EA617F26D}";
+    internal const string ClassId = "{50AB17D5-DDCE-4C53-8FA5-7588DF8D081B}";
     const uint LocalServer = 4, SingleUse = 0, Copy = 1, Shift = 4;
     const int ShiftVirtualKey = 0x10;
 

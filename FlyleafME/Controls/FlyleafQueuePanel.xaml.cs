@@ -137,7 +137,7 @@ public partial class FlyleafQueuePanel : UserControl
             _ => Enumerable.Empty<FlyleafQueueSource>()
         }).Distinct().ToArray();
 
-    #region Su플레이어 폴더 보기 (탐색기처럼 폴더를 폴더로 표시)
+    #region 뎁스플레이어 폴더 보기 (탐색기처럼 폴더를 폴더로 표시)
     sealed class FolderNode(string path, string name, int depth, bool isVirtual)
     {
         public string Path = path, Name = name;
@@ -270,7 +270,7 @@ public partial class FlyleafQueuePanel : UserControl
     }
     #endregion
 
-    #region Su플레이어 투명도 막대 2개 (제목 옆: 배경 / 버튼)
+    #region 뎁스플레이어 투명도 막대 2개 (제목 옆: 배경 / 버튼)
     FrameworkElement? headerTools;
     Slider? backgroundSlider, controlsSlider;
     bool opacityLoading;
@@ -339,7 +339,7 @@ public partial class FlyleafQueuePanel : UserControl
     }
     #endregion
 
-    #region Su플레이어 앨범 (팟플레이어식 재생목록 탭)
+    #region 뎁스플레이어 앨범 (팟플레이어식 재생목록 탭)
     void AddAlbum_Click(object sender, RoutedEventArgs e) => AddAlbum();
 
     // + : 폴더를 고르면 그 폴더 이름으로 앨범을 만들고 폴더 안의 파일을 담습니다.

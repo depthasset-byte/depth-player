@@ -28,7 +28,7 @@ public static class FlyleafPanelOverlay
 
     public static event EventHandler? Changed;
 
-    static string StorePath => Path.Combine(Path.GetDirectoryName(FlyleafAlbums.StorePath)!, "SuPlayer.Panel.json");
+    static string StorePath => Path.Combine(Path.GetDirectoryName(FlyleafAlbums.StorePath)!, "DepthPlayer.Panel.json");
 
     static Stored Current => stored ??= Load();
 

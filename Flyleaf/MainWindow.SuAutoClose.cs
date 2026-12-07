@@ -18,7 +18,7 @@ public partial class MainWindow
     }
 
     static readonly int[] AutoCloseChoices = [0, 1, 3, 5, 10, 30, 60];
-    static string SuSettingsPath => Path.Combine(App.Instance.SettingsDirectory, "SuPlayer.Settings.json");
+    static string SuSettingsPath => Path.Combine(App.Instance.SettingsDirectory, "DepthPlayer.Settings.json");
     static SuSettings? suSettings;
     static SuSettings Settings => suSettings ??= LoadSuSettings();
 

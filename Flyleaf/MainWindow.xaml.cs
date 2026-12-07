@@ -611,7 +611,7 @@ public partial class MainWindow : Window
 
     static string AccentLabel(FlyleafAccent accent) => accent switch
     {
-        FlyleafAccent.Su => "Su 아쿠아 (기본)",
+        FlyleafAccent.Su => "뎁스 아쿠아 (기본)",
         FlyleafAccent.Blue => "파랑",
         FlyleafAccent.Violet => "보라",
         FlyleafAccent.Teal => "청록",

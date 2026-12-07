@@ -24,7 +24,7 @@ internal sealed class ProfileSettings : FlyleafSettingsEditor
 
     protected override void Build()
     {
-        BeginPage("프로필", "변경 사항은 Su플레이어를 종료할 때 저장됩니다.");
+        BeginPage("프로필", "변경 사항은 뎁스플레이어를 종료할 때 저장됩니다.");
         var profiles = App.Instance.Profiles;
         var session = owner.Profile;
         var group = Group("사용 중인 프로필", null);
@@ -60,7 +60,7 @@ internal sealed class ProfileSettings : FlyleafSettingsEditor
                 DisplayChoices(selector, choices, session.Id);
                 DisplayChoices(resetSource, [(null, "출고 기본값"), .. choices.Where(choice => choice.Id != session.Id)],
                     profiles.GetResetSource(session));
-                status.Text = error ?? (session.PlayerSettingsPending ? "나머지 플레이어 설정을 적용하려면 새 창을 열거나 Su플레이어를 다시 시작하세요." : "");
+                status.Text = error ?? (session.PlayerSettingsPending ? "나머지 플레이어 설정을 적용하려면 새 창을 열거나 뎁스플레이어를 다시 시작하세요." : "");
                 status.Visibility = status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             }
             finally { refreshing = false; }

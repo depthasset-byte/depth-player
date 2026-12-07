@@ -470,13 +470,13 @@ public partial class MainWindow
         if (path == null)
         {
             playlistStage = "Choosing playlist save path";
-            var dialog = new SaveFileDialog { Title = "Su플레이어 재생목록 저장", Filter = "Su플레이어 재생목록|*.fpls", DefaultExt = FlyleafPlaylistSerializer.NativeExtension, FileName = Utils.GetValidFileName(playlistName) };
+            var dialog = new SaveFileDialog { Title = "뎁스플레이어 재생목록 저장", Filter = "뎁스플레이어 재생목록|*.fpls", DefaultExt = FlyleafPlaylistSerializer.NativeExtension, FileName = Utils.GetValidFileName(playlistName) };
             if (dialog.ShowDialog(this) != true) return false;
             path = dialog.FileName;
         }
         var name = Path.GetFileNameWithoutExtension(path);
         playlistStage = "Serializing native playlist";
-        if (!string.Equals(Path.GetExtension(path), FlyleafPlaylistSerializer.NativeExtension, StringComparison.OrdinalIgnoreCase)) throw new FormatException("Su플레이어 재생목록은 .fpls 확장자로 저장하세요.");
+        if (!string.Equals(Path.GetExtension(path), FlyleafPlaylistSerializer.NativeExtension, StringComparison.OrdinalIgnoreCase)) throw new FormatException("뎁스플레이어 재생목록은 .fpls 확장자로 저장하세요.");
         var document = CapturePlaylist(name); var revision = MediaElement.Queue.Revision;
         await WritePlaylistFile(path, FlyleafPlaylistSerializer.Write(document));
         if (playlistDisposed) return false;

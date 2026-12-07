@@ -49,13 +49,13 @@ public static class FlyleafPlaylistSerializer
         {
             using var json = JsonDocument.Parse(text);
             if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("version", out _) || !json.RootElement.TryGetProperty("entries", out _))
-                throw new FormatException("Su플레이어 재생목록에는 version과 entries 항목이 있어야 합니다.");
+                throw new FormatException("뎁스플레이어 재생목록에는 version과 entries 항목이 있어야 합니다.");
             document = JsonSerializer.Deserialize<FlyleafPlaylistDocument>(text, Options) ?? throw new FormatException("재생목록 문서가 비어 있습니다.");
             if (document.Version != 1) throw new FormatException($"지원하지 않는 재생목록 버전입니다: {document.Version}.");
         }
         else if (extension is M3UExtension or M3U8Extension) document = ReadM3U(text);
         else if (extension == PlsExtension) document = ReadPLS(text);
-        else throw new FormatException("Su플레이어 재생목록, M3U/M3U8 또는 PLS 파일을 선택하세요.");
+        else throw new FormatException("뎁스플레이어 재생목록, M3U/M3U8 또는 PLS 파일을 선택하세요.");
         if (document.Entries == null || document.Entries.Any(entry => entry == null || string.IsNullOrWhiteSpace(entry.Input)))
             throw new FormatException("모든 재생목록 항목에는 입력이 있어야 합니다.");
         foreach (var entry in document.Entries) entry.Input = Resolve(entry.Input, baseUri);

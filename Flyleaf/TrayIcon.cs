@@ -35,12 +35,12 @@ internal sealed class TrayIcon : IDisposable
             item.Click += (_, _) => invoke();
             menu.Items.Add(item);
         }
-        Add("Su플레이어 열기(&O)", TrayMenuGlyph.Open, open);
+        Add("뎁스플레이어 열기(&O)", TrayMenuGlyph.Open, open);
         if (downloads != null) Add("다운로드(&D)…", TrayMenuGlyph.Downloads, downloads);
         Add("모든 창 닫기(&C)", TrayMenuGlyph.CloseAll, closeAll);
         menu.Items.Add(new Forms.ToolStripSeparator());
         Add("종료(&X)", TrayMenuGlyph.Exit, exit);
-        icon = new Forms.NotifyIcon { Text = "Su플레이어", ContextMenuStrip = menu };
+        icon = new Forms.NotifyIcon { Text = "뎁스플레이어", ContextMenuStrip = menu };
         icon.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) open(); };
         SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
     }

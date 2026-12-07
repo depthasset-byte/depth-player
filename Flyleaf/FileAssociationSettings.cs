@@ -25,7 +25,7 @@ internal sealed class FileAssociationSettings : StackPanel
         Children.Add(title);
         var help = new TextBlock
         {
-            Text = "[연결 프로그램]에 Su플레이어를 표시할 확장자를 고르세요. 더블클릭 시 기본 프로그램은 Windows에서 설정합니다.",
+            Text = "[연결 프로그램]에 뎁스플레이어를 표시할 확장자를 고르세요. 더블클릭 시 기본 프로그램은 Windows에서 설정합니다.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8)
         };
         help.SetResourceReference(TextBlock.ForegroundProperty, "FlyleafME.SecondaryTextBrush");
@@ -47,8 +47,8 @@ internal sealed class FileAssociationSettings : StackPanel
             var selected = rows.Where(row => row.Value.Choice.IsChecked == true).Select(row => row.Key).ToArray();
             FileAssociations.Apply(selected);
             RefreshDefaults();
-            status.Text = selected.Length == 0 ? "Su플레이어의 [연결 프로그램] 등록을 해제했습니다."
-                : $"확장자 {selected.Length}개에 Su플레이어를 등록했습니다. 기본 프로그램은 Windows가 관리합니다.";
+            status.Text = selected.Length == 0 ? "뎁스플레이어의 [연결 프로그램] 등록을 해제했습니다."
+                : $"확장자 {selected.Length}개에 뎁스플레이어를 등록했습니다. 기본 프로그램은 Windows가 관리합니다.";
         });
         windows.Click += (_, _) => Run(FileAssociations.OpenWindowsDefaults);
         Loaded += (_, _) =>
@@ -206,7 +206,7 @@ internal sealed class FileAssociationSettings : StackPanel
         {
             bool isDefault = FileAssociations.IsDefault(extension);
             row.Default.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
-            AutomationProperties.SetHelpText(row.Choice, isDefault ? "Su플레이어가 Windows 기본 프로그램입니다." : "");
+            AutomationProperties.SetHelpText(row.Choice, isDefault ? "뎁스플레이어가 Windows 기본 프로그램입니다." : "");
         }
     }
 

@@ -3,9 +3,9 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RootNamespace>Flyleaf</RootNamespace>
-    <AssemblyName>SuPlayer</AssemblyName>
-    <Product>Su플레이어</Product>
-    <AssemblyTitle>Su플레이어</AssemblyTitle>
+    <AssemblyName>DepthPlayer</AssemblyName>
+    <Product>뎁스플레이어</Product>
+    <AssemblyTitle>뎁스플레이어</AssemblyTitle>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -13,7 +13,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PlatformTarget>x64</PlatformTarget>
-	<Version>1.4.5</Version>
+	<Version>1.0.0</Version>
   </PropertyGroup>
 
   <PropertyGroup>

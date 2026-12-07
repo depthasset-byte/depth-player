@@ -720,8 +720,8 @@ internal static class Program
         const string app = @"C:\Test Folder\Flyleaf.exe";
         const string moved = @"D:\Moved Folder\Flyleaf.exe";
         const string appKey = @"Software\RegisteredApplications";
-        const string types = @"Software\SuPlayer\Capabilities\FileAssociations";
-        const string command = @"Software\Classes\SuPlayer.Media\shell\open\command";
+        const string types = @"Software\DepthPlayer\Capabilities\FileAssociations";
+        const string command = @"Software\Classes\DepthPlayer.Media\shell\open\command";
         const string openWith = @"Software\Classes\.mp4\OpenWithProgids";
         const string otherDefault = @"Software\Classes\.mp4";
         const string customOpenWith = @"Software\Classes\.m2p\OpenWithProgids";
@@ -742,7 +742,7 @@ internal static class Program
             }
 
             FileAssociations.ApplyRegistration(user, app, [".mp4", ".fpls", "M2P"]);
-            Check(Read(appKey, "Su플레이어") == @"Software\SuPlayer\Capabilities" &&
+            Check(Read(appKey, "뎁스플레이어") == @"Software\DepthPlayer\Capabilities" &&
                 Read(types, ".mp4") == FileAssociations.Handler && Read(types, ".fpls") == FileAssociations.Handler,
                 "Selected extensions did not register with Windows");
             using (var media = user.OpenSubKey(openWith))
@@ -760,7 +760,7 @@ internal static class Program
             Check(Read(types, ".mp4") == null && Read(command, "") == $"\"{moved}\" \"%1\"" &&
                 Read(otherDefault, "") == "Another.Player", "Reapplying associations disrupted other defaults or failed to update the executable");
             FileAssociations.ApplyRegistration(user, moved, []);
-            Check(Read(appKey, "Su플레이어") == null && Read(types, ".fpls") == null && Read(command, "") != null,
+            Check(Read(appKey, "뎁스플레이어") == null && Read(types, ".fpls") == null && Read(command, "") != null,
                 "Clearing registration broke the stable handler or left stale registrations");
         }
         finally { currentUser.DeleteSubKeyTree(scratch, throwOnMissingSubKey: false); }
@@ -1301,7 +1301,7 @@ internal static class Program
     static void CheckPlayerProfiles(System.Windows.Threading.Dispatcher dispatcher)
     {
         string directory = Path.Combine(Path.GetTempPath(), "Flyleaf-profile-checks-" + Guid.NewGuid().ToString("N"));
-        string path = Path.Combine(directory, "SuPlayer.Config.json");
+        string path = Path.Combine(directory, "DepthPlayer.Config.json");
         Config Defaults()
         {
             var config = new Config();
@@ -1471,15 +1471,15 @@ internal static class Program
 
             var legacyApp = new Flyleaf.AppConfig();
             legacyApp.Window.Width = 1234;
-            File.WriteAllText(Path.Combine(directory, "SuPlayer.AppConfig.json"), legacyApp.Serialize());
+            File.WriteAllText(Path.Combine(directory, "DepthPlayer.AppConfig.json"), legacyApp.Serialize());
             var legacyUI = new FlyleafUIConfig();
             legacyUI.Subtitles.FontSize = 43;
-            File.WriteAllText(Path.Combine(directory, "SuPlayer.UIConfig.json"), FlyleafUIConfigSerializer.Serialize(legacyUI));
+            File.WriteAllText(Path.Combine(directory, "DepthPlayer.UIConfig.json"), FlyleafUIConfigSerializer.Serialize(legacyUI));
             var legacyPlayer = Defaults();
             legacyPlayer.Playback.SeekOffset = 777;
             var legacy = new Flyleaf.PlayerProfiles.LegacyDocument(1, cinemaId,
                 [new(cinemaId, "Default", System.Text.Json.Nodes.JsonNode.Parse(legacyPlayer.Serialize())!.AsObject())]);
-            File.WriteAllText(Path.Combine(directory, "SuPlayer.PlayerProfiles.json"), System.Text.Json.JsonSerializer.Serialize(legacy));
+            File.WriteAllText(Path.Combine(directory, "DepthPlayer.PlayerProfiles.json"), System.Text.Json.JsonSerializer.Serialize(legacy));
             var imported = Load();
             var importedSession = imported.Profiles.Open();
             Check(imported.LoadError == null && importedSession.Id == cinemaId && importedSession.Player.Playback.SeekOffset == 777

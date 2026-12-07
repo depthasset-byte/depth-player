@@ -166,7 +166,7 @@ internal sealed class FlyleafNewDownloadDialog : FlyleafModalDialog
             }
         };
         scheduledStart.Unchecked += (_, _) => startFields.IsEnabled = false;
-        schedule.Children.Add(Text("예약 녹화는 정해진 시간 범위 안에서만 진행됩니다. 다른 작업이 진행 중이면 늦게 시작될 수 있으며, 일시정지해도 범위가 늘어나지 않습니다. Su플레이어가 계속 실행 중이어야 합니다.", true));
+        schedule.Children.Add(Text("예약 녹화는 정해진 시간 범위 안에서만 진행됩니다. 다른 작업이 진행 중이면 늦게 시작될 수 있으며, 일시정지해도 범위가 늘어나지 않습니다. 뎁스플레이어가 계속 실행 중이어야 합니다.", true));
         body.Children.Add(CollapsibleSection("녹화 예약 (선택 사항)", schedule));
         var footer = new StackPanel { Margin = new Thickness(14, 6, 14, 12) };
         footer.Children.Add(error);

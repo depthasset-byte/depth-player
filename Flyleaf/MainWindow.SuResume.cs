@@ -23,7 +23,7 @@ public partial class MainWindow
     ResumeState? suPendingResume;
     bool suLaunchInput;
 
-    static string ResumePath => Path.Combine(App.Instance.SettingsDirectory, "SuPlayer.Resume.json");
+    static string ResumePath => Path.Combine(App.Instance.SettingsDirectory, "DepthPlayer.Resume.json");
 
     /// <summary>트레이의 '모든 창 닫기'·'종료'처럼 정말 닫아야 할 때 먼저 부름</summary>
     internal void AllowRealClose() => suAllowClose = true;

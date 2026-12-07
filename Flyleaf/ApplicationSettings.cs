@@ -27,7 +27,7 @@ public sealed class ApplicationSettings : FlyleafSettingsEditor
         Choice(appearance, "테마", () => ui.Appearance.Theme, v => ui.Appearance.Theme = v,
             [(FlyleafTheme.Dark, "어둡게"), (FlyleafTheme.Light, "밝게"), (FlyleafTheme.System, "시스템 설정")]);
         Choice(appearance, "강조색", () => ui.Appearance.Accent, v => ui.Appearance.Accent = v,
-            [(FlyleafAccent.Su, "Su 아쿠아 (기본)"), (FlyleafAccent.Blue, "파랑"), (FlyleafAccent.Violet, "보라"), (FlyleafAccent.Teal, "청록"),
+            [(FlyleafAccent.Su, "뎁스 아쿠아 (기본)"), (FlyleafAccent.Blue, "파랑"), (FlyleafAccent.Violet, "보라"), (FlyleafAccent.Teal, "청록"),
              (FlyleafAccent.Amber, "호박색"), (FlyleafAccent.Firebrick, "적갈색"), (FlyleafAccent.Rose, "장미색"),
              (FlyleafAccent.Orange, "주황"), (FlyleafAccent.Emerald, "에메랄드"), (FlyleafAccent.Slate, "슬레이트"),
              (FlyleafAccent.Custom, "사용자 지정")]);
@@ -137,11 +137,11 @@ public sealed class ApplicationSettings : FlyleafSettingsEditor
             startupOptions.KeepInTray = defaults.KeepInTray;
             startupOptions.AllowTransparency = defaults.AllowTransparency;
         });
-        Toggle(startup, "하나만 실행", "나중에 실행한 것은 이미 실행 중인 프로그램으로 보냅니다. Su플레이어를 다시 시작하면 적용됩니다.",
+        Toggle(startup, "하나만 실행", "나중에 실행한 것은 이미 실행 중인 프로그램으로 보냅니다. 뎁스플레이어를 다시 시작하면 적용됩니다.",
             () => startupOptions.SingleInstance, value => startupOptions.SingleInstance = value);
-        Toggle(startup, "Su플레이어를 트레이에 유지", "마지막 플레이어 창을 닫아도 프로그램을 계속 실행합니다.",
+        Toggle(startup, "뎁스플레이어를 트레이에 유지", "마지막 플레이어 창을 닫아도 프로그램을 계속 실행합니다.",
             () => startupOptions.KeepInTray, value => startupOptions.KeepInTray = value);
-        Toggle(startup, "투명 허용", "투명한 영상 너머로 바탕 화면을 보여 줍니다. Su플레이어를 다시 시작하면 적용됩니다. 배경과 레터박스를 투명하게 하려면 영상 배경을 #00000000으로 설정하세요.",
+        Toggle(startup, "투명 허용", "투명한 영상 너머로 바탕 화면을 보여 줍니다. 뎁스플레이어를 다시 시작하면 적용됩니다. 배경과 레터박스를 투명하게 하려면 영상 배경을 #00000000으로 설정하세요.",
             () => startupOptions.AllowTransparency, value => startupOptions.AllowTransparency = value);
         BuildEngineSettings();
         Refresh();
@@ -150,7 +150,7 @@ public sealed class ApplicationSettings : FlyleafSettingsEditor
     {
         var engine = Engine.Config;
         var group = Group("엔진 · 모든 창", ResetEngine);
-        Toggle(group, "오디오 사용 안 함", "Su플레이어를 다시 시작하면 적용됩니다.", () => engine.DisableAudio, value => engine.DisableAudio = value);
+        Toggle(group, "오디오 사용 안 함", "뎁스플레이어를 다시 시작하면 적용됩니다.", () => engine.DisableAudio, value => engine.DisableAudio = value);
         var browse = new System.Windows.Controls.Button { Content = "찾아보기…", Margin = new Thickness(8, 0, 0, 0) };
         browse.SetResourceReference(StyleProperty, "FlyleafME.ButtonStyle");
         void SetOutput(string value)
@@ -166,7 +166,7 @@ public sealed class ApplicationSettings : FlyleafSettingsEditor
         browse.Click += (_, _) =>
         {
             var dialog = new SaveFileDialog { Title = "로그 파일 선택", DefaultExt = ".log",
-                Filter = "로그 파일|*.log|모든 파일|*.*", FileName = "SuPlayer.log" };
+                Filter = "로그 파일|*.log|모든 파일|*.*", FileName = "DepthPlayer.log" };
             if (engine.LogOutput is { Length: > 0 } output && !output.StartsWith(':'))
                 dialog.FileName = output;
             if (dialog.ShowDialog(Window.GetWindow(this)) == true)

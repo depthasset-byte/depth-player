@@ -1,9 +1,11 @@
-﻿# <img src="Images/SuPlayer_TitleBar_128.png" width="32"> Su플레이어 (SuPlayer)
+# 뎁스플레이어 (DepthPlayer)
 
-> [SuRGeoNix/Flyleaf](https://github.com/SuRGeoNix/Flyleaf)를 포크해서 고쳐 쓰는 개인용 플레이어입니다.
-> 플레이어 앱(`Flyleaf/` 폴더)은 `SuPlayer.exe` / "Su플레이어"로 이름을 바꿨고, 엔진 라이브러리(FlyleafLib, FlyleafME)는 원본 이름 그대로 둡니다.
-> 원본 업데이트 받기: `git fetch upstream` → `git merge upstream/master`
-> 라이선스: 원본과 같은 LGPL-3.0 (`LICENSE.txt`)
+뎁스플레이어는 [Su플레이어](https://github.com/gody1004/SuPlayer)에서 분리한 회사용 Windows 플레이어입니다. Su플레이어는 [Flyleaf](https://github.com/SuRGeoNix/Flyleaf)에서 파생되었습니다.
+
+- [Windows x64 최신 릴리스](https://github.com/depthasset-byte/depth-player/releases/latest)에서 압축을 받고 `DepthPlayer.exe`를 엽니다.
+- 설정과 재생목록 파일은 `%LOCALAPPDATA%\DepthPlayer`에 저장합니다.
+- 프로젝트 라이선스는 LGPL-3.0이고, 원본 이력과 `LICENSE.txt`를 함께 제공합니다.
+- 상위 Su플레이어 변경을 검토하려면 `git fetch upstream`을 사용합니다. 업스트림 주소는 `https://github.com/gody1004/SuPlayer.git`입니다.
 
 ---
 

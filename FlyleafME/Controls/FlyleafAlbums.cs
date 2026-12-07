@@ -25,7 +25,7 @@ public sealed class FlyleafAlbums : NotifyPropertyChanged
 {
     /// <summary>앱이 시작할 때 설정 폴더 기준으로 지정합니다.</summary>
     public static string StorePath { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuPlayer", "SuPlayer.Albums.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DepthPlayer", "DepthPlayer.Albums.json");
 
     sealed class StoredEntry { public string Input { get; set; } = ""; public string? Title { get; set; } public string? UserAgent { get; set; } public string? Referrer { get; set; } }
     sealed class StoredAlbum { public string Name { get; set; } = ""; public List<StoredEntry> Entries { get; set; } = []; }
