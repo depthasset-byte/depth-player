@@ -27,7 +27,9 @@ public partial class MainWindow
     Process? vfxProcess;
     int vfxWindowPid;
     bool vfxHostHidden, vfxResumePlayback, vfxDisposed;
-    bool vfxInitialized, vfxRestorePending, vfxRestoreDeferred;
+    bool vfxInitialized, vfxRestorePending;
+    sealed record DeferredVideo(string[] Inputs, string? LocalSource, int? Position);
+    DeferredVideo? vfxDeferredVideo;
 
     internal bool IsVfxModeActive => vfxTransition != null;
     internal bool HasPendingVfxRestore => vfxRestorePending;
@@ -44,10 +46,27 @@ public partial class MainWindow
         ScheduleVfxRestore();
     }
 
-    internal void ResumeVfxRestore()
+    internal void OpenVfxDirect(string[] inputs)
     {
-        vfxRestoreDeferred = false;
-        ScheduleVfxRestore();
+        if (vfxTransition != null || vfxDisposed) return;
+        RestoreFromTray(showVideo: false);
+        vfxRestorePending = false;
+        if (inputs.Length > 0)
+        {
+            var media = inputs.Where(input => !IsPlaylistInput(input) &&
+                !FlyleafLib.Utils.ExtensionsSubtitles.Contains(FlyleafLib.Utils.GetUrlExtention(input)));
+            vfxDeferredVideo = new(inputs, FindLocalVfxSource(media), null);
+        }
+        else if (!vfxInitialized && vfxDeferredVideo == null &&
+                 LoadResume() is { } resume && FindLocalVfxSource([resume.Input]) is { } savedSource && File.Exists(savedSource))
+        {
+            bool nearEnd = resume.Duration > 0 && resume.Duration - resume.Position < TimeSpan.FromSeconds(15).Ticks;
+            int position = nearEnd ? 0 : (int)Math.Clamp(resume.Position / TimeSpan.TicksPerMillisecond, 0, int.MaxValue);
+            vfxDeferredVideo = new([resume.Input], savedSource, position);
+        }
+        if (vfxDeferredVideo != null) suLaunchInput = true;
+        App.Instance.ActivatePlayerWindow(this);
+        _ = RunVfxModeAsync(startHidden: !IsVisible);
     }
 
     void ScheduleVfxRestore()
@@ -55,7 +74,7 @@ public partial class MainWindow
         if (!vfxRestorePending || vfxDisposed) return;
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
         {
-            if (!vfxRestorePending || vfxRestoreDeferred || !vfxInitialized || vfxDisposed ||
+            if (!vfxRestorePending || !vfxInitialized || vfxDisposed ||
                 !IsVisible || suHiddenToTray || WindowState == WindowState.Minimized ||
                 playlistOperation || MediaElement.Queue.IsOpening || Player.Status == Status.Opening ||
                 vfxTransition != null)
@@ -120,7 +139,7 @@ public partial class MainWindow
         }
     }
 
-    async Task RunVfxModeAsync()
+    async Task RunVfxModeAsync(bool startHidden = false)
     {
         using var transition = new CancellationTokenSource();
         vfxTransition = transition;
@@ -141,8 +160,10 @@ public partial class MainWindow
             string returnFile = Path.Combine(vfxSessionDirectory, "return.json");
             File.Delete(readyFile);
             File.Delete(returnFile);
-            string? source = GetLocalVfxSource();
-            double positionSeconds = Player.CanPlay ? Math.Max(0, Player.CurTime) / (double)TimeSpan.TicksPerSecond : 0;
+            string? source = vfxDeferredVideo is { } deferred ? deferred.LocalSource : GetLocalVfxSource();
+            double positionSeconds = vfxDeferredVideo is { } startup
+                ? (startup.Position ?? 0) / 1000.0
+                : Player.CanPlay ? Math.Max(0, Player.CurTime) / (double)TimeSpan.TicksPerSecond : 0;
             var startupTime = Stopwatch.StartNew();
             string requestId = await WriteVfxRequestAsync(source, positionSeconds, cancellation);
             bool reused = vfxProcess is { HasExited: false };
@@ -163,7 +184,7 @@ public partial class MainWindow
             VfxStatusOverlay.Visibility = Visibility.Collapsed;
             vfxHostHidden = true;
             vfxWindowPid = readyPid.Value;
-            Hide();
+            if (IsVisible) Hide();
             FocusVfxMode();
             App.Instance.RememberVfxMode(true);
             using var result = await WaitForVfxReturnAsync(process, returnFile, requestId, cancellation);
@@ -205,19 +226,24 @@ public partial class MainWindow
         {
             if (!keepResident) await StopVfxProcessAsync();
             vfxTransition = null;
-            bool restoreWindow = vfxHostHidden;
+            bool restoreWindow = startHidden || vfxHostHidden;
             vfxHostHidden = false;
             vfxWindowPid = 0;
-            if (!vfxDisposed) CompleteVfxTransition(restoreWindow, closeRequested, returnPosition, error);
-            vfxResumePlayback = false;
+            try
+            {
+                if (!vfxDisposed) await CompleteVfxTransitionAsync(restoreWindow, closeRequested, returnPosition, error);
+            }
+            finally { vfxResumePlayback = false; }
         }
     }
 
-    void CompleteVfxTransition(bool restoreWindow, bool closeRequested, int? returnPosition, string? error)
+    async Task CompleteVfxTransitionAsync(bool restoreWindow, bool closeRequested, int? returnPosition, string? error)
     {
         VfxModeCheck.IsChecked = false;
         VfxStatusOverlay.Visibility = Visibility.Collapsed;
-        bool seek = Player.CanPlay && returnPosition is int position &&
+        if (vfxDeferredVideo is { } deferred && returnPosition is int deferredPosition)
+            vfxDeferredVideo = deferred with { Position = deferredPosition };
+        bool seek = vfxDeferredVideo == null && Player.CanPlay && returnPosition is int position &&
             Math.Abs(Player.CurTime / TimeSpan.TicksPerMillisecond - position) > 1;
         if (closeRequested)
         {
@@ -232,7 +258,15 @@ public partial class MainWindow
             Show();
             Activate();
         }
-        if (!suHiddenToTray && Player.CanPlay)
+        if (error != null && !suHiddenToTray) ShowVfxStatus(error, loading: false);
+        if (vfxDeferredVideo is { } pending)
+        {
+            vfxDeferredVideo = null;
+            if (pending.LocalSource is { } input && pending.Position is > 0)
+                PrepareResume(new ResumeState { Input = input, Position = (long)pending.Position.Value * TimeSpan.TicksPerMillisecond });
+            await OpenLaunchInputsAsync(pending.Inputs);
+        }
+        else if (!suHiddenToTray && Player.CanPlay)
         {
             if (seek && !closeRequested)
             {
@@ -241,7 +275,6 @@ public partial class MainWindow
             }
             else if (vfxResumePlayback) Player.Play();
         }
-        if (error != null && !suHiddenToTray) ShowVfxStatus(error, loading: false);
         if (IsVisible) MediaElement.FocusPlayback();
     }
 
@@ -303,9 +336,11 @@ public partial class MainWindow
         return info;
     }
 
-    string? GetLocalVfxSource()
+    string? GetLocalVfxSource() =>
+        FindLocalVfxSource([Player.Playlist.Selected?.DirectUrl, MediaElement.Queue.CurrentSource?.Input, Player.Playlist.Url]);
+
+    static string? FindLocalVfxSource(IEnumerable<string?> sources)
     {
-        string?[] sources = [Player.Playlist.Selected?.DirectUrl, MediaElement.Queue.CurrentSource?.Input, Player.Playlist.Url];
         foreach (string? source in sources)
         {
             if (string.IsNullOrWhiteSpace(source)) continue;
@@ -321,8 +356,8 @@ public partial class MainWindow
 
     int? ReadVfxReturnPosition(JsonElement root, string? openedSource)
     {
-        if (openedSource == null || !Player.CanPlay || Player.IsLive ||
-            !string.Equals(openedSource, GetLocalVfxSource(), StringComparison.OrdinalIgnoreCase))
+        if (openedSource == null || (vfxDeferredVideo == null &&
+            (!Player.CanPlay || Player.IsLive || !string.Equals(openedSource, GetLocalVfxSource(), StringComparison.OrdinalIgnoreCase))))
             return null;
         try
         {
@@ -332,8 +367,10 @@ public partial class MainWindow
                 !position.TryGetDouble(out var seconds) || !double.IsFinite(seconds))
                 return null;
             double milliseconds = seconds * 1000;
+            if (milliseconds < 0 || milliseconds > int.MaxValue) return null;
+            if (vfxDeferredVideo != null) return (int)Math.Round(milliseconds);
             double duration = Player.Duration / (double)TimeSpan.TicksPerMillisecond;
-            if (milliseconds < 0 || milliseconds > int.MaxValue || duration <= 0 || milliseconds > duration)
+            if (duration <= 0 || milliseconds > duration)
                 return null;
             return (int)Math.Min(Math.Round(milliseconds), Math.Max(0, Math.Ceiling(duration) - 1));
         }

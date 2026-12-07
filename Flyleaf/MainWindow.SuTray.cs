@@ -25,18 +25,18 @@ public partial class MainWindow
         suStateBeforeTray = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
         suHiddenToTray = true;
         CancelVfxStartup();
-        Hide();
+        if (IsVisible) Hide();
         return true;
     }
 
     /// <summary>트레이에서 다시 열 때: 창을 그대로 보여 주고, 보던 중이었으면 이어서 재생</summary>
-    void RestoreFromTray()
+    void RestoreFromTray(bool showVideo = true)
     {
         if (!suHiddenToTray) return;
         suHiddenToTray = false;
-        Show();
         WindowState = suStateBeforeTray;
-        if (vfxRestorePending && !vfxRestoreDeferred) return;
+        if (!showVideo) return;
+        Show();
         if (suResumeOnShow && Player.CanPlay) Player.Play();
         suResumeOnShow = false;
     }

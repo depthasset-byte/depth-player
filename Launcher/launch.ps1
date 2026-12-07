@@ -7,6 +7,27 @@ if ($CheckOnly) {
     exit
 }
 
+function Test-DepthPlayerWindow {
+    param([string]$Executable)
+
+    $players = @(Get-Process -Name DepthPlayer -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -ieq $Executable })
+    if (-not $players) { return $false }
+    if ($players | Where-Object { $_.MainWindowHandle -ne 0 }) { return $true }
+
+    $vfxExecutable = Join-Path (Split-Path -Parent $Executable) 'Vfx\DepthPlayerVfx.exe'
+    $visibleVfx = Get-Process -Name DepthPlayerVfx -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -ieq $vfxExecutable -and $_.MainWindowHandle -ne 0 }
+    foreach ($vfx in $visibleVfx) {
+        $child = Get-CimInstance Win32_Process -Filter "ProcessId = $($vfx.Id)" -ErrorAction SilentlyContinue
+        if (-not $child -or $child.ExecutablePath -ine $vfxExecutable) { continue }
+        $parent = $players | Where-Object { $_.Id -eq $child.ParentProcessId }
+        # 운영체제가 종료된 부모의 프로세스 ID를 재사용할 수 있으므로 시작 시간도 확인한다.
+        if ($parent -and $parent.StartTime -le $child.CreationDate) { return $true }
+    }
+    return $false
+}
+
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 
@@ -58,10 +79,9 @@ $timer.add_Tick({
         }
 
         if ($state.Executable) {
-            $window = Get-Process -Name DepthPlayer -ErrorAction SilentlyContinue |
-                Where-Object { $_.Path -ieq $state.Executable -and $_.MainWindowHandle -ne 0 }
-            if ($window) { $form.Close(); return }
-            if (([DateTime]::UtcNow - $state.LaunchStarted).TotalSeconds -ge 45) { throw '뎁스플레이어 창이 열리지 않았습니다.' }
+            if (Test-DepthPlayerWindow $state.Executable) { $form.Close(); return }
+            # VFX에 주어진 60초와 시작 실패 후 영상 창을 준비할 시간을 함께 허용합니다.
+            if (([DateTime]::UtcNow - $state.LaunchStarted).TotalSeconds -ge 75) { throw '뎁스플레이어 창이 열리지 않았습니다.' }
         }
         if (([DateTime]::UtcNow - $state.Started).TotalSeconds -ge 15) {
             $label.Text = '아직 여는 중입니다. 연결이 느리면 시간이 더 걸립니다. 창을 닫고 다시 시도할 수 있습니다.'

@@ -67,6 +67,14 @@ public partial class App : Application
 
     internal MainWindow OpenWindow(MainWindow? source = null, bool restoreVfxMode = true)
     {
+        var window = CreatePlayerWindow(source);
+        if (restoreVfxMode && Config.Startup.LastUsedVfxMode) window.OpenVfxDirect([]);
+        else window.Show();
+        return window;
+    }
+
+    MainWindow CreatePlayerWindow(MainWindow? source)
+    {
         source?.CaptureProfile();
         source?.CaptureWindowDefaults();
         var settings = Config.Window;
@@ -79,8 +87,6 @@ public partial class App : Application
             window.Player.Audio.Volume = Math.Min(source.Player.Audio.Volume, window.Player.Config.Audio.VolumeMax);
             window.OffsetFrom(source);
         }
-        window.Show();
-        if (restoreVfxMode && Config.Startup.LastUsedVfxMode) window.RequestVfxRestore();
         return window;
     }
 
@@ -189,30 +195,38 @@ public partial class App : Application
         if (request.StartMinimized && request.Inputs.Length == 0 && tray != null) return;
         var available = Windows.OfType<MainWindow>().ToArray();
         var previous = activePlayerWindow ?? available.LastOrDefault();
-        var videoWindows = available.Where(window => !window.IsVfxModeActive).ToArray();
-        var previousVideo = previous is { IsVfxModeActive: false } ? previous : videoWindows.LastOrDefault();
+        var videoWindows = available.Where(window => !window.IsVfxModeActive && !window.HasPendingVfxRestore).ToArray();
+        var previousVideo = previous is { IsVfxModeActive: false, HasPendingVfxRestore: false } ? previous : videoWindows.LastOrDefault();
         var target = request.NewWindow ? null : request.Inputs.Length > 0
             ? videoWindows.FirstOrDefault(window => !window.Player.IsPlaying) ?? previousVideo
             : previous;
-        if (!request.NewWindow && request.Inputs is [var input] && Utils.ExtensionsSubtitles.Contains(Utils.GetUrlExtention(input)))
+        bool opensSubtitle = request.Inputs is [var input] && Utils.ExtensionsSubtitles.Contains(Utils.GetUrlExtention(input));
+        if (!request.NewWindow && opensSubtitle)
             target = previousVideo is { Player.Video.IsOpened: true } ? previousVideo
                 : videoWindows.FirstOrDefault(window => window.Player.Video.IsOpened) ?? previousVideo;
-        bool created = target == null;
         bool opensMedia = request.Inputs.Length > 0;
-        target ??= OpenWindow(request.NewWindow ? previous : null, restoreVfxMode: !opensMedia);
+        if (target == null && !request.NewWindow && !opensSubtitle && previous is { HasPendingVfxRestore: true, IsVfxModeActive: false })
+            target = previous;
+        bool created = target == null;
+        target ??= CreatePlayerWindow(request.NewWindow ? previous : null);
         if (request.StartMinimized && !opensMedia)
-            target.WindowState = WindowState.Minimized;
-        else
-            target.ActivateFromTray(restoreMode: !opensMedia);
-        if (opensMedia)
         {
-            try { await target.OpenLaunchInputsAsync(request.Inputs); }
-            finally
+            target.WindowState = WindowState.Minimized;
+            if (created)
             {
-                if (created && Config.Startup.LastUsedVfxMode) target.RequestVfxRestore();
-                target.ResumeVfxRestore();
+                target.Show();
+                if (Config.Startup.LastUsedVfxMode) target.RequestVfxRestore();
             }
+            return;
         }
+        if (!opensSubtitle && (target.HasPendingVfxRestore || (created && Config.Startup.LastUsedVfxMode)))
+        {
+            target.OpenVfxDirect(request.Inputs);
+            return;
+        }
+        if (created) target.Show();
+        target.ActivateFromTray();
+        if (opensMedia) await target.OpenLaunchInputsAsync(request.Inputs);
     }
 
     static Config CreateDefaultPlayerConfig()

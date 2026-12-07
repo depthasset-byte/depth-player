@@ -960,15 +960,22 @@ public partial class MainWindow : Window
         ScheduleVfxRestore();
     }
 
-    internal void ActivateFromTray(bool restoreMode = true)
+    internal void ActivateFromTray()
     {
-        if (FocusVfxMode()) return;
-        if (!restoreMode) vfxRestoreDeferred = true;
+        if (IsVfxModeActive)
+        {
+            FocusVfxMode();
+            return;
+        }
+        if (HasPendingVfxRestore)
+        {
+            OpenVfxDirect([]);
+            return;
+        }
         RestoreFromTray(); // Su: X로 숨겨 둔 창이면 그대로 다시 보여 줌
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         MediaElement.FocusPlayback();
-        if (restoreMode) ScheduleVfxRestore();
     }
 
     void QueueSearch_Click(object sender, RoutedEventArgs e) => MediaElement.ShowQueueSearch();

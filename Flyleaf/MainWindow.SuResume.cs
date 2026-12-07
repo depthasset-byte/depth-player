@@ -39,9 +39,15 @@ public partial class MainWindow
     {
         try
         {
-            var input = MediaElement.Queue.CurrentSource?.Input ?? Player.Playlist.Url;
-            if (string.IsNullOrWhiteSpace(input) || !Player.CanPlay) return;
-            var state = new ResumeState { Input = input, Position = Player.CurTime, Duration = Player.Duration };
+            ResumeState state;
+            if (vfxDeferredVideo is { LocalSource: { } source, Position: { } position })
+                state = new ResumeState { Input = source, Position = (long)position * TimeSpan.TicksPerMillisecond };
+            else
+            {
+                var input = MediaElement.Queue.CurrentSource?.Input ?? Player.Playlist.Url;
+                if (string.IsNullOrWhiteSpace(input) || !Player.CanPlay) return;
+                state = new ResumeState { Input = input, Position = Player.CurTime, Duration = Player.Duration };
+            }
             Directory.CreateDirectory(Path.GetDirectoryName(ResumePath)!);
             File.WriteAllText(ResumePath, JsonSerializer.Serialize(state));
         }
@@ -69,9 +75,15 @@ public partial class MainWindow
 
         // 끝나기 직전에 껐으면 처음부터
         bool nearEnd = resume.Duration > 0 && resume.Duration - resume.Position < TimeSpan.FromSeconds(15).Ticks;
-        suPendingResume = nearEnd ? null : resume;
-        Player.OpenCompleted += ResumeOpenCompleted;
+        if (!nearEnd) PrepareResume(resume);
         queue.Open(source);
+    }
+
+    void PrepareResume(ResumeState resume)
+    {
+        suPendingResume = resume;
+        Player.OpenCompleted -= ResumeOpenCompleted;
+        Player.OpenCompleted += ResumeOpenCompleted;
     }
 
     void ResumeOpenCompleted(object? sender, OpenCompletedArgs e)
@@ -83,7 +95,9 @@ public partial class MainWindow
         if (!e.Success || resume == null || resume.Position <= 0) return;
         Dispatcher.BeginInvoke(() =>
         {
-            if (Player.CanPlay) Player.SeekAccurate((int)(resume.Position / 10_000));
+            if (!Player.CanPlay || !string.Equals(GetLocalVfxSource(), FindLocalVfxSource([resume.Input]), StringComparison.OrdinalIgnoreCase)) return;
+            long position = Math.Clamp(resume.Position, 0, Math.Max(0, Player.Duration - TimeSpan.TicksPerMillisecond));
+            Player.SeekAccurate((int)Math.Min(position / TimeSpan.TicksPerMillisecond, int.MaxValue));
             MediaElement.ShowOSD($"이어서 재생: {TimeSpan.FromTicks(resume.Position):h\\:mm\\:ss}");
         });
     }
