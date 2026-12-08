@@ -107,9 +107,18 @@ def test_gpu_fallback_guards(scene):
     assert not eligible(View(),scene[0])
 
 
-@pytest.mark.parametrize('kind',['uint8','uint16','half'])
+VIDEO_KINDS={
+    # 종류: (코덱, 픽셀 형식, 태그 행렬, 원본 단계 허용 오차, 표시 단계 허용 오차)
+    'yuvj444_8bit':('mjpeg','yuvj444p',None,3.5/255,3),
+    'prores_10bit':('prores_ks','yuv422p10le',None,1.2/255,2),
+    'h264_709_420':('libx264','yuv420p',1,3.5/255,3),
+}
+
+
+@pytest.mark.parametrize('kind',[*VIDEO_KINDS,'half'])
 def test_gpu_integer_and_half_sources_match_cpu(tmp_path,kind):
-    # 동영상(8/16비트 정수)과 half EXR은 원본 형식 그대로 GPU에 올린다. CPU 참조와 값이 같아야 한다.
+    # 동영상은 YUV 평면을 그대로 올려 셰이더에서 RGB로 바꾼다. CPU 참조(swscale)와 허용 오차 안에서 같아야 한다.
+    # half EXR은 원본 형식 그대로 올리므로 값이 같아야 한다.
     import av
     rng=np.random.default_rng(5)
     if kind=='half':
@@ -117,27 +126,37 @@ def test_gpu_integer_and_half_sources_match_cpu(tmp_path,kind):
         values=rng.uniform(0,2,(24,32,3)).astype(np.float16)
         spec=oiio.ImageSpec(32,24,3,oiio.HALF)
         out=oiio.ImageOutput.create(str(p));assert out.open(str(p),spec);assert out.write_image(values);out.close()
+        source_tolerance,display_tolerance=2e-5,1
     else:
+        codec,pix_fmt,tag,source_tolerance,display_tolerance=VIDEO_KINDS[kind]
         p=tmp_path/f'{kind}.mov'
         with av.open(str(p),'w') as container:
-            stream=container.add_stream('prores_ks' if kind=='uint16' else 'mjpeg',rate=24)
+            stream=container.add_stream(codec,rate=24)
             stream.width,stream.height=32,24
-            stream.pix_fmt='yuv422p10le' if kind=='uint16' else 'yuvj444p'
-            for _ in range(2):
+            stream.pix_fmt=pix_fmt
+            if tag:stream.codec_context.colorspace=tag;stream.codec_context.color_range=1
+            for _ in range(3):
                 frame=av.VideoFrame.from_ndarray(rng.integers(0,255,(24,32,3),dtype=np.uint8),format='rgb24')
                 for packet in stream.encode(frame):container.mux(packet)
             for packet in stream.encode():container.mux(packet)
     decoder=Decoder()
     layers=[Layer.create(Source.open(str(p),False))]
     pixels=decoder.get(layers[0].source,layers[0].source.first)
-    assert pixels.raw.dtype==np.dtype({'uint8':np.uint8,'uint16':np.uint16,'half':np.float16}[kind])
+    assert pixels.raw.dtype==np.dtype({'half':np.float16,'prores_10bit':np.uint16}.get(kind,np.uint8))
+    if kind!='half':
+        assert pixels.yuv is not None
+        if tag:assert pixels.yuv.matrix=='709'
     backend=GpuBackend(decoder,64)
     try:
         view=View()
+        # 입력을 Linear로 두면 장면 값이 원본 RGB 그대로라 색 변환 차이를 원본 단계에서 잰다.
+        raw_layers=[copy.copy(layers[0])];raw_layers[0].input_space='Linear'
+        expected=Renderer(decoder).compose(raw_layers,layers[0].source.first,view)
+        backend.compose(raw_layers,layers[0].source.first,view,2)
+        np.testing.assert_allclose(backend.read_scene(),expected,rtol=0,atol=source_tolerance)
         expected=Renderer(decoder).compose(layers,layers[0].source.first,view)
         actual=backend.preview(layers,layers[0].source.first,view,3)
-        np.testing.assert_allclose(backend.read_scene(),expected,rtol=2e-5,atol=2e-5)
         difference=np.abs(actual['rgb'].astype(np.int16)-Renderer(decoder).display(expected,view).astype(np.int16))
-        assert difference.max()<=1
+        assert difference.max()<=display_tolerance
     finally:
         backend.close()

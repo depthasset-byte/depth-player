@@ -55,6 +55,8 @@ class HostSession:
             # 영상 모드가 미리 띄운 대기 프로세스다. 창을 보이지 않고 실제 요청을 기다린다.
             self.active = False
             QTimer.singleShot(0, window.warm_up)
+            if self.request.get('source'):
+                QTimer.singleShot(0, lambda: self.preload_request(self.request))
         else:
             self.open_request(self.request)
         self.timer.start()
@@ -62,14 +64,27 @@ class HostSession:
 
     def open_request(self, request):
         window = self.window
-        source = request.get('source')
-        reuse = self.started and same_source(self.source, source)
-        self.request, self.source = request, source
-        self.started = self.active = True
+        self.active = True
         self.ready = False
         self.idle_since = None
         self.handoff_timer.stop()
         window.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, request.get('activateOnShow') is False)
+        self.load(request)
+        self.check_ready()
+
+    def preload_request(self, request):
+        """대기 중에 영상 모드의 현재 파일·위치를 숨긴 채 열고 그려 둔다. 다음 Tab에서는 창만 보이면 된다."""
+        if self.active or self.ending:
+            return
+        self.load(request)
+        self.idle_since = time.monotonic()
+
+    def load(self, request):
+        window = self.window
+        source = request.get('source')
+        reuse = self.started and same_source(self.source, source)
+        self.request, self.source = request, source
+        self.started = True
         with window.defer_rendering():
             window.resume_host()
             if not reuse:
@@ -83,7 +98,6 @@ class HostSession:
                     window.seek(frame + layer.offset)
         if window.layers and not window.busy and window.rendered_serial != window.serial:
             window.request_render()
-        self.check_ready()
 
     def open_workspace(self):
         window = self.window
@@ -113,6 +127,9 @@ class HostSession:
 
     def on_frame(self, *_):
         self.check_ready()
+        if self.resident and not self.active and not self.ending:
+            # 대기 중에 미리 그린 프레임이 나왔으면 창도 보이지 않게 한 번 띄워 둔다(첫 표시 비용을 미리 치름).
+            self.window.prime_window()
 
     def check_ready(self):
         window = self.window
@@ -122,8 +139,7 @@ class HostSession:
             self.write_ready()
 
     def write_ready(self):
-        if not self.window.isVisible():
-            self.window.show()
+        self.window.reveal()
         atomic_json(self.directory / 'ready.json', {'pid': os.getpid(), 'requestId': self.request.get('requestId')})
         self.ready = True
 
@@ -149,7 +165,10 @@ class HostSession:
                 return
             self.request_stamp = stamp
             if request.get('requestId') and request['requestId'] != self.request.get('requestId'):
-                self.open_request(request)
+                if request.get('standby'):
+                    self.preload_request(request)
+                else:
+                    self.open_request(request)
 
     def suspend(self, action):
         self.active = False

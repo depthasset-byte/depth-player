@@ -29,13 +29,16 @@ def test_integer_pixels_keep_float_values_and_smaller_cache():
 
 
 def test_video_frames_are_cached_as_integers():
+    # Sample.mp4는 yuv420p라 YUV 평면 그대로 보관한다(RGB의 절반 크기). raw는 읽을 때 RGB로 바꾼다.
     source = Source.open(str(SAMPLE))
     decoder = Decoder()
     pixels = decoder.get(source, source.first)
     assert pixels.raw.dtype in (np.uint8, np.uint16)
     assert pixels.peak in (255, 65535)
-    assert decoder.bytes == pixels.raw.nbytes
-    assert frame_bytes(source) == pixels.raw.nbytes
+    assert pixels.yuv is not None and pixels.nbytes == source.width * source.height * 3 // 2
+    assert pixels.raw.shape == (source.height, source.width, 3)
+    assert decoder.bytes == pixels.nbytes
+    assert frame_bytes(source) == pixels.nbytes
 
 
 def test_trim_evicts_shown_frames_before_protected_upcoming_frames():

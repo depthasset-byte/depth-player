@@ -14,7 +14,7 @@ from pathlib import Path
 import moderngl
 import numpy as np
 
-from .media import rgb_channels
+from .media import MATRICES, rgb_channels
 from .render import CubeLUT
 
 VERTEX = '''#version 330
@@ -35,7 +35,35 @@ uniform float opacity, exposure, gain, lift, gamma_value, contrast, saturation;
 uniform int blend_mode;
 uniform vec3 lut_min, lut_max;
 uniform float lut_size;
+// 동영상 YUV 평면(밝기·색차). media.VideoYuv.rgb()(swscale)와 같은 식: 태그 행렬, 색차는 가장 가까운 값.
+uniform bool yuv;
+uniform sampler2D y_tex, u_tex, v_tex;
+uniform ivec2 chroma_shift;
+uniform float code_scale;
+uniform vec4 yuv_range;  // 밝기 오프셋, 밝기 폭, 색차 중심, 색차 폭(코드값)
+uniform vec2 yuv_coef;   // Kr, Kb
 out vec4 color;
+vec3 yuv_texel(ivec2 p) {
+    p = clamp(p, ivec2(0), textureSize(y_tex, 0) - 1);
+    ivec2 c = p >> chroma_shift;
+    float y = (texelFetch(y_tex, p, 0).r * code_scale - yuv_range.x) / yuv_range.y;
+    float u = (texelFetch(u_tex, c, 0).r * code_scale - yuv_range.z) / yuv_range.w;
+    float v = (texelFetch(v_tex, c, 0).r * code_scale - yuv_range.z) / yuv_range.w;
+    float kr = yuv_coef.x, kb = yuv_coef.y;
+    float r = y + 2.0 * (1.0 - kr) * v, b = y + 2.0 * (1.0 - kb) * u;
+    return clamp(vec3(r, (y - kr * r - kb * b) / (1.0 - kr - kb), b), 0.0, 1.0);
+}
+vec4 sample_source(vec2 uv) {
+    if (!yuv) return texture(source_tex, uv);
+    // RGB 텍스처의 선형 보간과 같게, 이웃 네 화소를 RGB로 바꾼 뒤 섞는다.
+    vec2 st = uv * vec2(textureSize(y_tex, 0)) - 0.5;
+    vec2 base = floor(st), f = st - base;
+    ivec2 p = ivec2(base);
+    vec3 a = yuv_texel(p);
+    if (f == vec2(0.0)) return vec4(a, 1.0);
+    vec3 b = yuv_texel(p + ivec2(1, 0)), c = yuv_texel(p + ivec2(0, 1)), d = yuv_texel(p + ivec2(1, 1));
+    return vec4(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1.0);
+}
 vec3 linearize(vec3 x) {
     return mix(pow(max((x + .055) / 1.055, vec3(0)), vec3(2.4)), x / 12.92, lessThanEqual(x, vec3(.04045)));
 }
@@ -59,7 +87,7 @@ void main() {
     if (flip_x) uv.x = 1.0 - uv.x;
     if (flip_y) uv.y = 1.0 - uv.y;
     uv = (crop.xy + uv * crop.zw) / image_size;
-    vec4 t = texture(source_tex, uv);
+    vec4 t = sample_source(uv);
     if (premultiplied) t.rgb = t.a > 1e-8 ? t.rgb / t.a : vec3(0);
     if (!linear_input) t.rgb = linearize(t.rgb);
     if(exposure!=0.0 || gain!=1.0 || lift!=0.0) t.rgb = t.rgb * exp2(exposure) * gain + lift;
@@ -144,10 +172,13 @@ def eligible(view,layers=()):
 
 class GpuBackend:
     """Must only be accessed from its creating thread."""
-    def __init__(self, decoder, limit_mb=512):
+    SCREEN_TARGETS=3
+
+    def __init__(self, decoder, limit_mb=512, ctx=None):
         self.decoder=decoder
         self.owner=threading.get_ident()
-        self.ctx=moderngl.create_standalone_context(require=330)
+        # ctx를 주면 화면 창과 텍스처를 공유하는 컨텍스트다(present 사용). 없으면 독립 컨텍스트.
+        self.ctx=ctx or moderngl.create_standalone_context(require=330)
         self.program=self.ctx.program(vertex_shader=VERTEX,fragment_shader=LAYER_FRAGMENT)
         self.compare_program=self.ctx.program(vertex_shader=VERTEX,fragment_shader=COMPARE_FRAGMENT)
         self.display_program=self.ctx.program(vertex_shader=VERTEX,fragment_shader=DISPLAY_FRAGMENT)
@@ -167,6 +198,8 @@ class GpuBackend:
         self.transients=[]
         self.current=None
         self.token=None
+        self.screens={}
+        self.screen_index=0
         self.renderer=self.ctx.info.get('GL_RENDERER','OpenGL')
 
     def check_thread(self):
@@ -183,6 +216,29 @@ class GpuBackend:
             old=(tex,self.ctx.framebuffer(color_attachments=[tex]))
             self.targets[name]=old
         return old
+
+    def _keep(self,key,value,size):
+        if size>self.limit:self.transients.extend(value if isinstance(value,tuple) else [value])
+        else:
+            while self.cache and self.bytes+size>self.limit:
+                _,(old,amount)=self.cache.popitem(last=False);self.bytes-=amount
+                for tex in (old if isinstance(old,tuple) else [old]):tex.release()
+            self.cache[key]=(value,size);self.bytes+=size
+        return value
+
+    def yuv_textures(self,pixels):
+        """YUV 평면 3장을 한 성분 정수 텍스처로 그대로 올린다(RGB 변환은 셰이더)."""
+        key=(pixels.key or ('array',id(pixels)),'yuv')
+        if key in self.cache:
+            self.hits+=1;self.cache.move_to_end(key);return self.cache[key][0]
+        dtype='f1' if pixels.yuv.bits<=8 else 'nu2'
+        textures=[]
+        for plane in pixels.yuv.planes:
+            tex=self.ctx.texture((plane.shape[1],plane.shape[0]),1,plane,dtype=dtype,alignment=1)
+            tex.filter=(moderngl.NEAREST,moderngl.NEAREST);tex.repeat_x=tex.repeat_y=False
+            textures.append(tex)
+        self.uploads+=1
+        return self._keep(key,tuple(textures),pixels.yuv.nbytes)
 
     def texture(self,pixels,group):
         key=(pixels.key or ('array',id(pixels)),group)
@@ -207,13 +263,7 @@ class GpuBackend:
         tex.filter=(moderngl.LINEAR,moderngl.LINEAR)
         tex.repeat_x=tex.repeat_y=False
         self.uploads+=1
-        size=data.nbytes
-        if size>self.limit:self.transients.append(tex)
-        else:
-            while self.cache and self.bytes+size>self.limit:
-                _,(old,amount)=self.cache.popitem(last=False);old.release();self.bytes-=amount
-            self.cache[key]=(tex,size);self.bytes+=size
-        return tex
+        return self._keep(key,tex,data.nbytes)
 
     def lut_texture(self,filename):
         path=Path(filename);key=(str(path),path.stat().st_mtime_ns)
@@ -230,7 +280,7 @@ class GpuBackend:
         if not layer.visible or not layer.in_frame<=source_frame<=layer.out_frame:return False
         pixels=self.decoder.get(layer.source,source_frame,layer.part)
         if pixels is None:return False
-        h,w=pixels.raw.shape[:2]
+        w,h=pixels.size
         if pixels.display_window is not None:
             _,_,w,h=pixels.display_window
         crop=layer.crop or [0,0,w,h]
@@ -238,7 +288,13 @@ class GpuBackend:
         if x<0 or y<0 or cw<=0 or ch<=0 or x+cw>w or y+ch>h:raise ValueError('크롭 영역이 이미지 범위를 벗어났습니다.')
         tw,th=max(1,int(cw*layer.scale*layer.pixel_aspect)),max(1,int(ch*layer.scale))
         origin=(int((size[0]-tw)/2+layer.x),int((size[1]-th)/2+layer.y))
-        tex=self.texture(pixels,layer.group)
+        yuv=pixels.yuv is not None and not layer.group
+        if yuv:
+            planes=self.yuv_textures(pixels)
+            tex=self.zero
+            for unit,plane in enumerate(planes,3):plane.use(unit)
+        else:
+            tex=self.texture(pixels,layer.group)
         bottom.use(0);tex.use(1);self.identity.use(2)
         grade=layer.color_correction
         values={'bottom_tex':0,'source_tex':1,'lut_tex':2,'canvas_size':size,'image_size':(w,h),
@@ -248,7 +304,13 @@ class GpuBackend:
                 'gain':layer.gain if grade else 1,'lift':layer.lift if grade else 0,
                 'gamma_value':max(.01,layer.gamma) if grade else 1,'contrast':layer.contrast if grade else 1,
                 'saturation':layer.saturation if grade else 1,'blend_mode':['normal','add','multiply','screen','difference'].index(layer.blend),
-                'lut_enabled':bool(grade and layer.lut),'lut_min':(0,0,0),'lut_max':(1,1,1),'lut_size':2.0}
+                'lut_enabled':bool(grade and layer.lut),'lut_min':(0,0,0),'lut_max':(1,1,1),'lut_size':2.0,
+                'yuv':yuv,'y_tex':3,'u_tex':4,'v_tex':5}
+        if yuv:
+            info=pixels.yuv;step=1<<(info.bits-8);code=(1<<info.bits)-1
+            kr,kb,_=MATRICES[info.matrix]
+            values.update(chroma_shift=info.shift,code_scale=255.0 if info.bits<=8 else 65535.0,yuv_coef=(kr,kb),
+                          yuv_range=(0.0,float(code),128.0*step,float(code)) if info.full else (16.0*step,219.0*step,128.0*step,224.0*step))
         if grade and layer.lut:
             lt,lut=self.lut_texture(layer.lut);lt.use(2)
             values.update(lut_min=tuple(lut.low),lut_max=tuple(lut.high),lut_size=float(lut.size))
@@ -284,17 +346,49 @@ class GpuBackend:
         self.current=result;self.token=token
         return result
 
-    def preview(self,layers,frame,view,token=None):
-        scene=self.compose(layers,frame,view,token)
+    def _display(self,scene,view,target):
         size=scene[0].size
-        target=self.target('display',size,'f1')
         scene[0].use(0)
         values={'scene_tex':0,'size':size,'channel':['RGB','R','G','B','A','L'].index(view.channel),
                 'srgb':view.display=='sRGB','exposure':view.exposure,'gamma_value':max(.01,view.gamma)}
         for key,value in values.items():self.display_program[key].value=value
         target[1].use();self.ctx.viewport=(0,0,*size);self.display_vao.render(vertices=3)
+
+    def _stats(self,token):
+        return {'token':token,'renderer':self.renderer,'cache_bytes':self.bytes,'hits':self.hits,'uploads':self.uploads}
+
+    def preview(self,layers,frame,view,token=None):
+        scene=self.compose(layers,frame,view,token)
+        size=scene[0].size
+        target=self.target('display',size,'f1')
+        self._display(scene,view,target)
         rgb=np.frombuffer(target[1].read(components=3,alignment=1),np.uint8).reshape(size[1],size[0],3).copy()
-        return {'rgb':rgb,'token':token,'renderer':self.renderer,'cache_bytes':self.bytes,'hits':self.hits,'uploads':self.uploads}
+        return {'rgb':rgb,**self._stats(token)}
+
+    def present(self,layers,frame,view,token=None):
+        """화면 창이 공유해서 그릴 표시 텍스처를 만든다. CPU로 읽어오지 않는다.
+
+        표시 텍스처는 여러 장을 돌려 쓴다. 화면이 직전 프레임을 그리는 동안 다음 프레임을 다른 텍스처에 만든다.
+        """
+        scene=self.compose(layers,frame,view,token)
+        size=scene[0].size
+        self.screen_index=(self.screen_index+1)%self.SCREEN_TARGETS
+        name='screen'+str(self.screen_index)
+        target=self.target(name,size,'f1')
+        self._display(scene,view,target)
+        target[0].build_mipmaps()
+        self.ctx.finish()
+        self.screens[name]=(token,target)
+        return {'texture':target[0].glo,'size':size,**self._stats(token)}
+
+    def read_display(self,token):
+        """present로 보여 준 표시 화면을 저장·복사용으로 읽는다."""
+        self.check_thread()
+        for name,(stored,target) in self.screens.items():
+            if stored==token and self.targets.get(name) is target:
+                w,h=target[0].size
+                return np.frombuffer(target[1].read(components=3,alignment=1),np.uint8).reshape(h,w,3).copy()
+        return None
 
     def read_scene(self):
         self.check_thread()
@@ -310,7 +404,8 @@ class GpuBackend:
 
     def clear(self):
         self.check_thread()
-        for tex,_ in self.cache.values():tex.release()
+        for value,_ in self.cache.values():
+            for tex in (value if isinstance(value,tuple) else [value]):tex.release()
         self.cache.clear();self.bytes=0
         for tex,_ in self.luts.values():tex.release()
         self.luts.clear()
@@ -318,7 +413,8 @@ class GpuBackend:
     def set_limit(self,limit_mb):
         self.check_thread();self.limit=int(limit_mb*1024**2)
         while self.cache and self.bytes>self.limit:
-            _,(tex,amount)=self.cache.popitem(last=False);tex.release();self.bytes-=amount
+            _,(value,amount)=self.cache.popitem(last=False);self.bytes-=amount
+            for tex in (value if isinstance(value,tuple) else [value]):tex.release()
 
     def close(self):
         self.check_thread();self.clear()
@@ -330,15 +426,19 @@ class GpuBackend:
 
 
 class GpuService:
-    def __init__(self,decoder,limit_mb=512):
-        self.decoder=decoder;self.limit_mb=limit_mb;self.tasks=queue.Queue()
+    def __init__(self,decoder,limit_mb=512,context=None):
+        # context: gl.WorkerContext. 주면 화면 창과 텍스처를 공유해 present를 쓸 수 있다.
+        self.decoder=decoder;self.limit_mb=limit_mb;self.context=context;self.tasks=queue.Queue()
         self.thread=None;self.error=None;self.closed=False
         self.guard=threading.Lock()
 
     def _run(self):
-        backend=None
+        backend=None;shared=None
         try:
-            try:backend=GpuBackend(self.decoder,self.limit_mb)
+            try:
+                ctx=None
+                if self.context is not None:shared,ctx=self.context.open()
+                backend=GpuBackend(self.decoder,self.limit_mb,ctx)
             except Exception as exc:self.error=str(exc)
             while True:
                 entry=self.tasks.get()
@@ -351,6 +451,7 @@ class GpuService:
                 except Exception as exc:future.set_exception(exc)
         finally:
             if backend is not None:backend.close()
+            if shared is not None:self.context.close(shared)
 
     def call(self,method,*args,timeout=60):
         with self.guard:

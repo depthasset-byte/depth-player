@@ -26,8 +26,19 @@ class Viewer(QGraphicsView):
     scrub_cancelled = Signal()
     scrub_threshold = 14
 
-    def __init__(self):
+    def __init__(self, screen_gl=False):
         super().__init__()
+        # screen_gl: GPU가 만든 표시 텍스처를 화면에 바로 그린다(OpenGL 뷰포트). 아니면 QPixmap으로 그린다.
+        self.screen_gl = screen_gl
+        self.texture = None
+        self.frame_rect = QRectF()
+        self.painted = False
+        if screen_gl:
+            from PySide6.QtOpenGLWidgets import QOpenGLWidget
+            from .gl import ScreenPainter
+            self.setViewport(QOpenGLWidget())
+            self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
+            self.painter_gl = ScreenPainter()
         self.setScene(QGraphicsScene(self))
         self.item = self.scene().addPixmap(QPixmap())
         self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -56,23 +67,63 @@ class Viewer(QGraphicsView):
         p.end()
         self.setBackgroundBrush(QBrush(tile))
 
+    def has_frame(self):
+        return not self.frame_rect.isEmpty()
+
+    def _set_frame(self, w, h):
+        self.frame_rect = QRectF(0, 0, w, h)
+        self.scene().setSceneRect(self.frame_rect)
+        if self.auto_fit:
+            self.fit()
+
     def set_pixels(self, rgb, image=None):
         h, w = rgb.shape[:2]
         if image is None:
             image = display_image(rgb)
+        self.texture = None
         self.item.setPixmap(QPixmap.fromImage(image))
-        self.scene().setSceneRect(QRectF(0, 0, w, h))
-        if self.auto_fit:
-            self.fit()
+        self._set_frame(w, h)
+
+    def set_texture(self, glo, w, h):
+        """GPU 스레드가 만든 공유 표시 텍스처를 그린다(screen_gl 전용)."""
+        if not self.item.pixmap().isNull():
+            self.item.setPixmap(QPixmap())
+        self.texture = (glo, (w, h))
+        self._set_frame(w, h)
+        self.viewport().update()
 
     def clear_pixels(self):
+        self.texture = None
         self.item.setPixmap(QPixmap())
+        self.frame_rect = QRectF()
         self.scene().setSceneRect(QRectF())
         self.set_marks([])
 
     def fit(self):
-        if not self.item.pixmap().isNull():
-            self.fitInView(self.item.boundingRect(), Qt.AspectRatioMode.KeepAspectRatio)
+        if self.has_frame():
+            self.fitInView(self.frame_rect, Qt.AspectRatioMode.KeepAspectRatio)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # 숨긴 동안 바뀐 표시 텍스처를 다시 그린다(OpenGL 화면은 숨긴 동안의 갱신 요청을 잃는다).
+        self.viewport().update()
+
+    def drawBackground(self, painter, rect):
+        self.painted = True
+        super().drawBackground(painter, rect)
+        if self.texture is None:
+            return
+        glo, size = self.texture
+        area = self.viewportTransform().mapRect(self.frame_rect)
+        ratio = self.viewport().devicePixelRatioF()
+        width, height = round(self.viewport().width() * ratio), round(self.viewport().height() * ratio)
+        x, y = area.left() * ratio, area.top() * ratio
+        w, h = area.width() * ratio, area.height() * ratio
+        painter.beginNativePainting()
+        try:
+            self.painter_gl.draw(glo, size, (x, height - y - h, w, h), (width, height))
+        finally:
+            painter.endNativePainting()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -109,7 +160,7 @@ class Viewer(QGraphicsView):
             self._wiping = True
             self.move_wipe(point)
             event.accept()
-        elif left and modifiers == Qt.KeyboardModifier.NoModifier and not self.item.pixmap().isNull():
+        elif left and modifiers == Qt.KeyboardModifier.NoModifier and self.has_frame():
             self._scrub_origin = event.position()
             self._scrub_width = max(1, self.viewport().width())
             event.accept()
@@ -187,8 +238,8 @@ class Viewer(QGraphicsView):
         return super().viewportEvent(event)
 
     def move_wipe(self, point):
-        self.wipe_changed.emit(point.x() / max(1, self.item.pixmap().width()),
-                               point.y() / max(1, self.item.pixmap().height()))
+        self.wipe_changed.emit(point.x() / max(1, self.frame_rect.width()),
+                               point.y() / max(1, self.frame_rect.height()))
 
     def set_marks(self, strokes):
         for mark in self._marks:
@@ -205,7 +256,7 @@ class Viewer(QGraphicsView):
             self._marks.append(item)
 
     def drawForeground(self, painter, rect):
-        r = self.item.boundingRect()
+        r = self.frame_rect
         painter.setPen(QPen(QColor(180, 220, 245, 150), 0))
         if self.safe_area:
             for margin in (.05, .1):

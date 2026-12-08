@@ -5,11 +5,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, QTimer
 from PySide6.QtWidgets import QApplication
+from player import gl
 from player.host import HostSession
 from player.window import PlayerWindow
 
 
 def main():
+    gl.configure()
     app=QApplication(sys.argv)
     app.setApplicationName('Depth Player')
     app.setOrganizationName('Depth')

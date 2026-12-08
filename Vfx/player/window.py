@@ -28,6 +28,7 @@ from .media import Source, Decoder
 from .render import COLOR_CHANNELS, Layer, View, Renderer, load_ocio
 from .widgets import Viewer, Timeline, display_image
 from .gpu import GpuService,eligible,fallback_reason
+from . import gl
 from .prefetch import MAX_AHEAD, Prefetcher, frame_bytes, upcoming_frames
 from .atomic import atomic_json
 
@@ -72,6 +73,18 @@ QGroupBox::title {subcontrol-origin:margin;left:8px;}
 '''
 
 
+
+class GpuDisplay:
+    """GPU가 화면에 바로 그린 프레임. 픽셀은 저장·복사할 때만 읽어온다(display_pixels)."""
+
+    def __init__(self, token, size):
+        self.token = token
+        self.size = size
+
+    @property
+    def shape(self):
+        return (self.size[1], self.size[0], 3)
+
 class PlayerWindow(QMainWindow):
     frame_presented=Signal(int,float,str)
     def __init__(self, host_session=None):
@@ -92,9 +105,18 @@ class PlayerWindow(QMainWindow):
         self.layers = []
         self.view = View()
         self.renderer = Renderer()
-        self.gpu = GpuService(self.renderer.decoder)
-        self.prefetcher = Prefetcher(self.renderer.decoder)
         self.gpu_allowed = os.environ.get('DEPTH_PLAYER_GPU','1')!='0'
+        # 화면 직접 표시: GPU 스레드의 표시 텍스처를 뷰어가 공유해서 그린다. 안 되면 기존 QPixmap 표시.
+        self.screen_gl = False
+        self.gl_context = None
+        if self.gpu_allowed and gl.screen_gl_available():
+            try:
+                self.gl_context = gl.WorkerContext()
+                self.screen_gl = True
+            except Exception:
+                self.gl_context = None
+        self.gpu = GpuService(self.renderer.decoder, context=self.gl_context)
+        self.prefetcher = Prefetcher(self.renderer.decoder)
         self.gpu_enabled = self.gpu_allowed
         self.gpu_error = ''
         self.gpu_limit_mb = 512
@@ -116,6 +138,7 @@ class PlayerWindow(QMainWindow):
         self._defer_rendering = False
         self.last_image = None
         self.last_display = None
+        self.cloaked = False
         self.annotations = {}
         self.project_path = None
         self.dirty = False
@@ -181,6 +204,54 @@ class PlayerWindow(QMainWindow):
             try:self.gpu.call('set_limit',self.gpu_limit_mb,timeout=30)
             except Exception:pass
         self.pool.start(Job(run))
+
+    def prime_window(self):
+        """대기 중에 창을 보이지 않게(DWM 가림) 한 번 띄웠다 숨긴다.
+
+        처음 창을 띄울 때의 비용(창·레이아웃·OpenGL 화면 준비)을 미리 치러, Tab을 누르면 창만 보이게 한다.
+        가린 창은 화면·작업 표시줄에 나타나지 않는다. 실패하면 아무것도 하지 않는다.
+        """
+        if os.name != 'nt' or self.isVisible() or getattr(self, 'primed', False) or self.cloaked:
+            return
+        if QApplication.platformName() != 'windows' or not self.set_cloak(True):
+            return
+        self.primed = True
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        self.show()
+        began = time.monotonic()
+
+        def finish():
+            if self.cloaked and not self.viewer.painted and time.monotonic() - began < 5:
+                QTimer.singleShot(30, finish)
+                return
+            if self.cloaked:
+                session = self.host_session
+                if session is None or not session.active:
+                    self.hide()
+                self.set_cloak(False)
+        QTimer.singleShot(30, finish)
+
+    def set_cloak(self, on):
+        """Windows DWM 창 가림(DWMWA_CLOAK). 가린 창은 보이지도, 작업 표시줄에 나오지도 않는다."""
+        try:
+            import ctypes
+            value = ctypes.c_int(1 if on else 0)
+            if ctypes.WinDLL('dwmapi').DwmSetWindowAttribute(int(self.winId()), 13, ctypes.byref(value), 4) != 0:
+                return False
+        except Exception:
+            return False
+        self.cloaked = on
+        return True
+
+    def reveal(self):
+        """창을 보인다. 미리 띄우기 중이라 가려져 있으면 가림만 푼다."""
+        if self.cloaked:
+            self.set_cloak(False)
+        if not self.isVisible():
+            self.show()
+        if os.environ.get('DEPTH_PLAYER_SHOW_BEHIND') == '1':
+            # 측정·시험용: 사용자 작업을 가리지 않게 맨 뒤로 보낸다.
+            self.lower()
 
     def release_host_caches(self):
         """대기 중인 상주 창의 원본·GPU 캐시를 비운다. 작업이 남아 있으면 False."""
@@ -291,7 +362,7 @@ class PlayerWindow(QMainWindow):
         tools.addWidget(self.draw_button)
         tools.addWidget(self.button('주석 지우기', self.clear_annotations))
         layout.addLayout(tools)
-        self.viewer = Viewer()
+        self.viewer = Viewer(screen_gl=self.screen_gl)
         self.viewer.setToolTip('좌우 드래그로 프레임 이동 · 가운데 버튼 또는 Alt+드래그로 화면 이동')
         self.viewer.pixel.connect(self.pixel_probe)
         self.viewer.stroke_finished.connect(self.add_annotation)
@@ -962,12 +1033,16 @@ class PlayerWindow(QMainWindow):
         use_gpu=self.gpu_enabled and not self.gpu_error and bool(layers) and eligible(view,layers)
         gpu_limit=self.gpu_limit_mb
         cpu_reason=fallback_reason(view,layers) if self.gpu_enabled else '선택됨'
+        present=self.screen_gl
         def render(progress):
             began = time.perf_counter()
             gpu_problem=''
             if use_gpu:
                 try:
                     self.gpu.call('set_limit',gpu_limit)
+                    if present:
+                        packet=self.gpu.call('present',layers,frame,view,serial)
+                        return serial,frame,None,None,time.perf_counter()-began,packet,None
                     packet=self.gpu.call('preview',layers,frame,view,serial)
                     return serial,frame,None,packet['rgb'],time.perf_counter()-began,packet,display_image(packet['rgb'])
                 except Exception as exc:
@@ -997,13 +1072,19 @@ class PlayerWindow(QMainWindow):
         if serial==self.serial:
             if hasattr(self, 'last_error'):
                 del self.last_error
-            self.last_image,self.last_display=image,rgb
             self.rendered_serial = serial
             self.last_gpu=None if engine.get('cpu') else engine
-            self.viewer.set_pixels(rgb,shown)
+            if rgb is None:
+                width,height=engine['size']
+                self.last_image,self.last_display=None,GpuDisplay(serial,(width,height))
+                self.viewer.set_texture(engine['texture'],width,height)
+            else:
+                height,width=rgb.shape[:2]
+                self.last_image,self.last_display=image,rgb
+                self.viewer.set_pixels(rgb,shown)
             self.viewer.set_marks(self.annotations.get(str(frame),[]))
             kind='CPU' if engine.get('cpu') else 'GPU'
-            self.info_label.setText(f'{rgb.shape[1]} × {rgb.shape[0]}  ·  {frame} 프레임  ·  {kind} {seconds*1000:.0f} ms')
+            self.info_label.setText(f'{width} × {height}  ·  {frame} 프레임  ·  {kind} {seconds*1000:.0f} ms')
             if engine.get('cpu'):
                 reason=self.gpu_error or engine.get('reason') or '참조 처리'
                 self.engine_label.setText('CPU · '+reason[:140])
@@ -1370,7 +1451,7 @@ class PlayerWindow(QMainWindow):
     def engine_changed(self,index):
         self.gpu_enabled=self.gpu_allowed and index==0
         if self.gpu_enabled and self.gpu_error and not self.busy:
-            self.gpu.close();self.gpu=GpuService(self.renderer.decoder,self.gpu_limit_mb);self.gpu_error=''
+            self.gpu.close();self.gpu=GpuService(self.renderer.decoder,self.gpu_limit_mb,self.gl_context);self.gpu_error=''
         self.request_render()
 
     def gpu_limit_changed(self,value):
@@ -1614,16 +1695,29 @@ class PlayerWindow(QMainWindow):
             if len(points)>1:draw.line([tuple(p) for p in points],fill=(255,180,84),width=2)
         return image
 
+    def display_pixels(self):
+        """현재 화면(표시 변환 적용) 픽셀. GPU가 화면에 바로 그린 경우 이때만 읽어온다."""
+        display=self.last_display
+        if isinstance(display,GpuDisplay):
+            try:return self.gpu.call('read_display',display.token,timeout=10)
+            except Exception as exc:
+                self.statusBar().showMessage(f'화면을 읽을 수 없습니다: {exc}');return None
+        return display
+
     def save_frame(self):
         if self.last_display is None:return
         filename,_=QFileDialog.getSaveFileName(self,'표시 변환·주석을 포함한 화면 저장',f'frame.{self.frame:06}.png','PNG (*.png)')
         if filename:
-            try:self.annotated_image(self.last_display,self.frame).save(filename);self.statusBar().showMessage(f'저장 완료: {filename}')
+            try:
+                rgb=self.display_pixels()
+                if rgb is None:return
+                self.annotated_image(rgb,self.frame).save(filename);self.statusBar().showMessage(f'저장 완료: {filename}')
             except Exception as exc:QMessageBox.warning(self,'저장 실패',str(exc))
 
     def copy_frame(self):
-        if self.last_display is None:return
-        rgb=np.asarray(self.annotated_image(self.last_display,self.frame)).copy()
+        rgb=self.display_pixels()
+        if rgb is None:return
+        rgb=np.asarray(self.annotated_image(rgb,self.frame)).copy()
         image=QImage(rgb.data,rgb.shape[1],rgb.shape[0],rgb.strides[0],QImage.Format.Format_RGB888).copy()
         QApplication.clipboard().setImage(image)
 

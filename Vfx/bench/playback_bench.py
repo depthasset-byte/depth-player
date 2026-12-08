@@ -16,7 +16,8 @@ import sys
 import time
 from pathlib import Path
 
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+if '--window' not in sys.argv:
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
@@ -116,12 +117,16 @@ def wait(app, predicate, limit=120.0):
     app.processEvents()
 
 
-def measure(app, path: Path, loops: int, gpu: bool, cache_mb: int = 0, prefetch: bool = True) -> dict:
+def measure(app, path: Path, loops: int, gpu: bool, cache_mb: int = 0, prefetch: bool = True, fps_override: float = 0) -> dict:
     from player.window import PlayerWindow
     os.environ['DEPTH_PLAYER_GPU'] = '1' if gpu else '0'
     w = PlayerWindow()
     w.resize(1600, 1000)
+    from PySide6.QtCore import Qt
+    # 실제 창 측정이어도 사용자 작업을 방해하지 않게 포커스 없이 맨 뒤에 띄운다.
+    w.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
     w.show()
+    w.lower()
     if cache_mb:
         w.cache_mb.setValue(cache_mb)
     if not prefetch and hasattr(w, 'schedule_prefetch'):
@@ -141,6 +146,8 @@ def measure(app, path: Path, loops: int, gpu: bool, cache_mb: int = 0, prefetch:
     w.render_done = hooked
     start, end = w.work_in.value(), w.work_out.value()
     length = end - start + 1
+    if fps_override:
+        w.fps.setValue(fps_override)
     fps = w.fps.value()
     w.seek(start)
     wait(app, lambda: not w.busy)
@@ -173,7 +180,7 @@ def measure(app, path: Path, loops: int, gpu: bool, cache_mb: int = 0, prefetch:
         render_ms.append(seconds)
         t_last, prev = t, frame
     d = w.renderer.decoder
-    result = {'clip': path.name, 'hits': d.hits, 'decodes': d.misses, 'engine': 'GPU' if w.last_gpu else 'CPU', 'target_fps': fps, 'length': length,
+    result = {'clip': path.name, 'screen_gl': getattr(w, 'screen_gl', False), 'hits': d.hits, 'decodes': d.misses, 'engine': 'GPU' if w.last_gpu else 'CPU', 'target_fps': fps, 'length': length,
               'first_frame_ms': round(first_frame_ms, 1), 'loops': per_loop,
               'cache_mb': round(d.bytes / 1024 ** 2), 'cache_limit_mb': round(d.limit / 1024 ** 2)}
     w.dirty = False
@@ -192,13 +199,18 @@ def main():
     parser.add_argument('--cpu', action='store_true', help='GPU 대신 CPU 경로로 측정')
     parser.add_argument('--cache-mb', type=int, default=0, help='원본 캐시 한도(MB). 0이면 앱 기본값')
     parser.add_argument('--no-prefetch', action='store_true', help='미리 읽기를 끄고 측정')
+    parser.add_argument('--window', action='store_true', help='offscreen 대신 실제 창으로 측정(화면 직접 표시 경로)')
+    parser.add_argument('--fps', type=float, default=0, help='재생 목표 fps 덮어쓰기(여유 측정용)')
     args = parser.parse_args()
     from PySide6.QtWidgets import QApplication
+    if args.window:
+        from player import gl
+        gl.configure()
     app = QApplication.instance() or QApplication([])
     results = []
     for name in args.clips:
         path = make_clip(name, args.frames, 24)
-        result = measure(app, path, args.loops, not args.cpu, args.cache_mb, not args.no_prefetch)
+        result = measure(app, path, args.loops, not args.cpu, args.cache_mb, not args.no_prefetch, args.fps)
         print(json.dumps(result, ensure_ascii=False))
         results.append(result)
     Path(args.out).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf-8')

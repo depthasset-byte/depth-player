@@ -9,7 +9,9 @@ from __future__ import annotations
 import os
 from concurrent.futures import Future, ThreadPoolExecutor
 
-from .media import Decoder, Source
+import av
+
+from .media import YUV_FORMATS, Decoder, Source
 
 # 한 번에 미리 읽을 최대 프레임 수. 캐시 한도의 60%를 넘지 않도록 더 줄어든다.
 MAX_AHEAD = 48
@@ -21,6 +23,11 @@ def frame_bytes(source: Source) -> int:
     channels = max(1, len(source.channels) or 3)
     if source.kind == 'video':
         depth = 1 if source.metadata.get('component_bits', 8) <= 8 else 2
+        name = source.metadata.get('pixel_format', '')
+        if name in YUV_FORMATS and 'A' not in source.channels:
+            # YUV 평면 그대로 보관: 밝기 1장 + 색차 2장(가로·세로 줄인 크기)
+            fmt = av.VideoFormat(name, source.width, source.height)
+            return sum(part.width * part.height for part in fmt.components[:3]) * depth
     else:
         depth = source.sample_bytes
     return pixels * channels * depth

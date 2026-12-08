@@ -10,7 +10,7 @@ from pathlib import Path
 import av
 import numpy as np
 import OpenImageIO as oiio
-from av.video.reformatter import ColorRange, ColorTrc
+from av.video.reformatter import ColorRange, ColorTrc, Colorspace
 
 VIDEO = {'.mov', '.mp4', '.mkv', '.avi', '.mxf', '.webm', '.m4v'}
 IMAGES = {'.exr', '.dpx', '.cin', '.hdr', '.tif', '.tiff', '.png', '.jpg', '.jpeg', '.tga', '.bmp', '.sgi', '.pic', '.webp'}
@@ -139,6 +139,61 @@ class Source:
         return self.files.get(frame) if self.kind == 'sequence' else self.path
 
 
+# GPU가 평면 그대로 올려 셰이더에서 RGB로 바꾸는 YUV 형식. 그 밖의 형식은 디코딩 때 RGB로 바꾼다.
+YUV_FORMATS = {
+    f'yuv{j}{chroma}p{depth}': bits
+    for j in ('', 'j') for chroma in ('420', '422', '444')
+    for depth, bits in (('', 8), ('10le', 10), ('12le', 12))
+    if not (j and depth)
+}
+# (이름, Kr, Kb, PyAV 색공간). 태그가 없으면 HD 이상은 BT.709, SD는 BT.601(ffmpeg·mpv 관례).
+MATRICES = {
+    '709': (.2126, .0722, Colorspace.ITU709),
+    '601': (.299, .114, Colorspace.ITU601),
+    '2020': (.2627, .0593, Colorspace.BT2020),
+    '240m': (.212, .087, Colorspace.SMPTE240M),
+    'fcc': (.30, .11, Colorspace.FCC),
+}
+TAGGED_MATRICES = {1: '709', 4: 'fcc', 5: '601', 6: '601', 7: '240m', 9: '2020', 10: '2020'}
+
+
+def video_matrix(colorspace: int, height: int) -> str:
+    return TAGGED_MATRICES.get(int(colorspace or 2), '709' if height >= 720 else '601')
+
+
+class VideoYuv:
+    """디코딩한 YUV 프레임. GPU는 planes를 그대로 올리고, CPU 경로는 rgb()로 그때그때 바꾼다.
+
+    rgb()는 PyAV(swscale) 변환이다. 색 행렬은 영상 태그(video_matrix)를 따르고 색차는 가장 가까운 값으로 늘린다.
+    GPU 셰이더(gpu.LAYER_FRAGMENT의 yuv_texel)가 같은 식을 쓴다.
+    """
+    def __init__(self, frame, bits: int, alpha: bool = False):
+        self.frame = frame
+        self.bits = bits
+        name = frame.format.name
+        self.full = frame.color_range == ColorRange.JPEG or name.startswith('yuvj')
+        self.matrix = video_matrix(frame.colorspace, frame.height)
+        self.shift = (int(name[3 + ('j' in name):].startswith('42')), int(name[3 + ('j' in name):].startswith('420')))
+        size = 2 if bits > 8 else 1
+        dtype = np.uint16 if size == 2 else np.uint8
+        self.planes = []
+        for plane in frame.planes[:3]:
+            view = np.frombuffer(plane, dtype).reshape(plane.height, plane.line_size // size)[:, :plane.width]
+            self.planes.append(view if view.flags.c_contiguous else np.ascontiguousarray(view))
+        self.pixel_format, self.peak = ('rgb48le', 65535) if bits > 8 else ('rgb24', 255)
+        self.lock = threading.Lock()
+
+    @property
+    def nbytes(self) -> int:
+        return sum(plane.nbytes for plane in self.planes)
+
+    def rgb(self) -> np.ndarray:
+        with self.lock:
+            return np.ascontiguousarray(self.frame.to_ndarray(
+                format=self.pixel_format, src_colorspace=MATRICES[self.matrix][2],
+                src_color_range=ColorRange.JPEG if self.full else ColorRange.MPEG, dst_color_range=ColorRange.JPEG))
+
+
 @dataclass
 class Pixels:
     """원본 픽셀. 동영상은 디코딩한 정수(8/16비트)를 그대로 보관해 캐시·GPU 전송량을 줄인다.
@@ -147,25 +202,39 @@ class Pixels:
     계산식은 이전의 ``image.astype(np.float32) / peak``와 같다. half EXR은 float16 그대로 보관하고
     ``data``에서 float32로 바꾼다(half→float32 변환은 값이 바뀌지 않는다).
     """
-    raw: np.ndarray
+    stored: np.ndarray | None
     names: list[str]
     linear: bool
     key: tuple = ()
     data_window: tuple[int, int, int, int] | None = None
     display_window: tuple[int, int, int, int] | None = None
     peak: int = 0
+    # 동영상 YUV 원본. 있으면 stored 없이 보관하고 raw를 읽을 때마다 RGB로 바꾼다(GPU 표시는 평면을 그대로 쓴다).
+    yuv: VideoYuv | None = None
+
+    @property
+    def raw(self) -> np.ndarray:
+        return self.yuv.rgb() if self.yuv is not None else self.stored
+
+    @property
+    def size(self) -> tuple[int, int]:
+        """(너비, 높이)"""
+        if self.yuv is not None:
+            return self.yuv.frame.width, self.yuv.frame.height
+        return self.stored.shape[1], self.stored.shape[0]
 
     @property
     def data(self) -> np.ndarray:
+        raw = self.raw
         if self.peak:
-            return self.raw.astype(np.float32) / self.peak
-        if self.raw.dtype == np.float16:
-            return self.raw.astype(np.float32)
-        return self.raw
+            return raw.astype(np.float32) / self.peak
+        if raw.dtype == np.float16:
+            return raw.astype(np.float32)
+        return raw
 
     @property
     def nbytes(self) -> int:
-        return self.raw.nbytes
+        return self.yuv.nbytes if self.yuv is not None else self.stored.nbytes
 
     def in_display_window(self, image: np.ndarray) -> np.ndarray:
         if self.data_window is None or self.display_window is None or self.data_window == self.display_window:
@@ -394,13 +463,19 @@ class Decoder:
             pixel_format, peak = ('rgba64le' if alpha else 'rgb48le'), 65535
         else:
             pixel_format, peak = ('rgba' if alpha else 'rgb24'), 255
-        if not decoded.format.is_rgb and decoded.color_range in (ColorRange.MPEG, ColorRange.JPEG):
-            image = decoded.to_ndarray(format=pixel_format, src_color_range=ColorRange(decoded.color_range),
+        source.metadata['decoded_component_bits'] = bits
+        linear = decoded.color_trc == ColorTrc.LINEAR
+        if not alpha and decoded.format.name in YUV_FORMATS:
+            return Pixels(None, names, linear, peak=peak, yuv=VideoYuv(decoded, bits))
+        if not decoded.format.is_rgb:
+            matrix = MATRICES[video_matrix(decoded.colorspace, decoded.height)][2]
+            full = decoded.color_range == ColorRange.JPEG or decoded.format.name.startswith('yuvj')
+            image = decoded.to_ndarray(format=pixel_format, src_colorspace=matrix,
+                                       src_color_range=ColorRange.JPEG if full else ColorRange.MPEG,
                                        dst_color_range=ColorRange.JPEG)
         else:
             image = decoded.to_ndarray(format=pixel_format)
-        source.metadata['decoded_component_bits'] = bits
-        return Pixels(np.ascontiguousarray(image), names, decoded.color_trc == ColorTrc.LINEAR, peak=peak)
+        return Pixels(np.ascontiguousarray(image), names, linear, peak=peak)
 
 
 def rgb_channels(pixels: Pixels, group='') -> np.ndarray:

@@ -30,6 +30,9 @@ public partial class MainWindow
     bool vfxInitialized, vfxRestorePending;
     sealed record DeferredVideo(string[] Inputs, string? LocalSource, int? Position);
     DeferredVideo? vfxDeferredVideo;
+    // 대기 중인 VFX 프로그램에 마지막으로 미리 열어 두게 한 파일과 위치(초).
+    string? vfxStandbySource;
+    double vfxStandbyPosition = -1;
 
     internal bool IsVfxModeActive => vfxTransition != null;
     internal bool HasPendingVfxRestore => vfxRestorePending;
@@ -39,6 +42,14 @@ public partial class MainWindow
         vfxInitialized = true;
         InputManager.Current.PreProcessInput += Vfx_PreProcessInput;
         Player.OpenCompleted += VfxPrewarmOpenCompleted;
+        Player.PropertyChanged += VfxPrewarmPlayerChanged;
+    }
+
+    void VfxPrewarmPlayerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // 일시정지하면 그 위치를 VFX 쪽에 미리 그려 둡니다. Tab을 누르면 창만 보이면 됩니다.
+        if (e.PropertyName != nameof(Player.Status) || Player.Status != Status.Paused) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(PrewarmVfxMode));
     }
 
     void VfxPrewarmOpenCompleted(object? sender, OpenCompletedArgs e)
@@ -50,17 +61,25 @@ public partial class MainWindow
 
     void PrewarmVfxMode()
     {
-        if (vfxDisposed || !vfxInitialized || vfxTransition != null || vfxProcess is { HasExited: false } ||
-            GetLocalVfxSource() == null)
+        if (vfxDisposed || !vfxInitialized || vfxTransition != null || Player.IsPlaying) return;
+        string? source = GetLocalVfxSource();
+        if (source == null) return;
+        double position = Player.CanPlay ? Math.Max(0, Player.CurTime) / (double)TimeSpan.TicksPerSecond : 0;
+        if (vfxProcess is { HasExited: false } &&
+            string.Equals(source, vfxStandbySource, StringComparison.OrdinalIgnoreCase) &&
+            Math.Abs(position - vfxStandbyPosition) < 0.001)
             return;
         try
         {
+            // 대기 중인 VFX 프로그램이 현재 파일·위치를 숨긴 채 열고 그려 둡니다(standby 요청).
             Directory.CreateDirectory(vfxSessionDirectory);
             SettingsFile.Write(Path.Combine(vfxSessionDirectory, "request.json"), JsonSerializer.Serialize(new
             {
-                requestId = "", standby = true, source = (string?)null, positionSeconds = 0.0,
+                requestId = "standby-" + Guid.NewGuid().ToString("N"), standby = true, source, positionSeconds = position,
                 ownerPid = Environment.ProcessId, activateOnShow = false
             }));
+            vfxStandbySource = source;
+            vfxStandbyPosition = position;
             GetOrStartVfxProcess();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
@@ -543,6 +562,7 @@ public partial class MainWindow
         vfxDisposed = true;
         InputManager.Current.PreProcessInput -= Vfx_PreProcessInput;
         Player.OpenCompleted -= VfxPrewarmOpenCompleted;
+        Player.PropertyChanged -= VfxPrewarmPlayerChanged;
         vfxTransition?.Cancel();
         _ = StopVfxProcessAsync();
     }

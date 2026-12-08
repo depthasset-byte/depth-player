@@ -207,3 +207,39 @@ def test_idle_resident_host_releases_caches_and_stays(tmp_path, monkeypatch):
     assert window.last_display is not None
     atomic_json(tmp_path / 'shutdown.json', {'ownerPid': os.getpid()})
     wait(app, lambda: session.ending and not window.isVisible())
+
+
+def test_standby_preloads_source_hidden_and_shows_rendered_frame(tmp_path, monkeypatch):
+    # 영상 모드가 일시정지할 때 보내는 standby 요청: 현재 파일·위치를 숨긴 채 열고 그려 둔다.
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.setenv('DEPTH_PLAYER_GPU', '0')
+    app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    request_file = tmp_path / 'request.json'
+    standby = {'requestId': 'standby-1', 'standby': True, 'source': str(SAMPLE), 'positionSeconds': .5,
+               'ownerPid': os.getpid(), 'activateOnShow': False}
+    atomic_json(request_file, standby)
+    session = HostSession(tmp_path, resident=True)
+    window = PlayerWindow(session)
+    session.start(window)
+    wait(app, lambda: window.layers and window.rendered_serial == window.serial and not window.busy)
+    assert not window.isVisible() and not session.active
+    assert not (tmp_path / 'ready.json').exists()
+    source = window.layers[0].source
+    assert window.frame == source.first + round(.5 * source.fps)
+
+    # 위치가 바뀐 standby 요청은 숨긴 채 그 프레임으로 다시 그린다.
+    atomic_json(request_file, {**standby, 'requestId': 'standby-2', 'positionSeconds': .75})
+    moved = source.first + round(.75 * source.fps)
+    wait(app, lambda: window.frame == moved and window.rendered_serial == window.serial and not window.busy)
+    assert not window.isVisible()
+    serial = window.rendered_serial
+
+    # 실제 Tab 요청이 같은 파일·위치면 다시 그리지 않고 창만 보인다.
+    atomic_json(request_file, {**standby, 'requestId': 'real', 'standby': False, 'positionSeconds': .75,
+                               'activateOnShow': True})
+    wait(app, lambda: session.ready and window.isVisible())
+    assert window.rendered_serial == serial
+    assert json.loads((tmp_path / 'ready.json').read_text(encoding='utf-8'))['requestId'] == 'real'
+    atomic_json(tmp_path / 'shutdown.json', {'ownerPid': os.getpid()})
+    wait(app, lambda: session.ending and not window.isVisible())
