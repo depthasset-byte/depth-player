@@ -33,6 +33,27 @@ function Test-AnyDepthPlayerWindow {
         Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1)
 }
 
+function Get-LocalDepthPlayer {
+    # 설치된 뎁스플레이어 중 가장 새 버전을 고른다. 이미 실행 중인 설치본이 있으면 그것을 쓴다.
+    $root = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'DepthHub\DepthPlayer'))
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) { return '' }
+    $running = Get-Process -Name DepthPlayer -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase) } |
+        Select-Object -First 1
+    if ($running) { return $running.Path }
+    $folders = Get-ChildItem -LiteralPath $root -Directory | Where-Object Name -Match '^\d+\.\d+\.\d+$' |
+        Sort-Object { [version]$_.Name } -Descending
+    foreach ($folder in $folders) {
+        $exe = Join-Path $folder.FullName 'DepthPlayer\DepthPlayer.exe'
+        $native = Join-Path $folder.FullName 'DepthPlayer\FFmpeg'
+        if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { continue }
+        if (-not (Get-ChildItem -LiteralPath $native -File -Filter 'avformat-*.dll' -ErrorAction SilentlyContinue | Select-Object -First 1)) { continue }
+        $info = (Get-Item -LiteralPath $exe).VersionInfo
+        if ($info.ProductVersion -and $info.ProductVersion.Split('+')[0] -eq $folder.Name -and $info.ProductName -eq '뎁스플레이어') { return $exe }
+    }
+    return ''
+}
+
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 
@@ -56,7 +77,19 @@ $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 250
 $form.add_Shown({
     try {
-        $state.Job = Start-Job -FilePath $updater
+        $local = Get-LocalDepthPlayer
+        if ($local) {
+            # 설치본이 있으면 업데이트 확인을 기다리지 않고 바로 연다.
+            # 새 버전은 숨은 별도 프로세스가 받아 두고, 다음에 열 때 적용된다.
+            $state.Executable = $local
+            $state.Process = Start-Process -FilePath $local -WorkingDirectory (Split-Path -Parent $local) -WindowStyle Normal -PassThru
+            $state.LaunchStarted = [DateTime]::UtcNow
+            $label.Text = '뎁스플레이어 창을 여는 중…'
+            $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            Start-Process -FilePath $powershell -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$updater`"")
+        } else {
+            $state.Job = Start-Job -FilePath $updater
+        }
         $timer.Start()
     } catch {
         $state.Error = $_.Exception.Message
