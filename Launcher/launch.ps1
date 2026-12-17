@@ -28,6 +28,11 @@ function Test-DepthPlayerWindow {
     return $false
 }
 
+function Test-AnyDepthPlayerWindow {
+    [bool](Get-Process -Name DepthPlayer, DepthPlayerVfx -ErrorAction SilentlyContinue |
+        Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1)
+}
+
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 
@@ -73,13 +78,16 @@ $timer.add_Tick({
                 $state.Executable = $running.Path
                 $state.Notice = "새 버전 $($installation.Version)을 설치했습니다. 뎁스플레이어를 종료하고 뎁스허브에서 다시 열면 적용됩니다."
             }
-            Start-Process -FilePath $state.Executable -WorkingDirectory (Split-Path -Parent $state.Executable) -WindowStyle Normal
+            $state.Process = Start-Process -FilePath $state.Executable -WorkingDirectory (Split-Path -Parent $state.Executable) -WindowStyle Normal -PassThru
             $state.LaunchStarted = [DateTime]::UtcNow
             $label.Text = '뎁스플레이어 창을 여는 중…'
         }
 
         if ($state.Executable) {
             if (Test-DepthPlayerWindow $state.Executable) { $form.Close(); return }
+            # 이미 실행 중인 뎁스플레이어가 있으면 새 프로세스는 파일을 넘기고 바로 끝난다.
+            # 그때는 설치 경로와 상관없이 떠 있는 뎁스플레이어 창이 있으면 열린 것으로 본다.
+            if ($state.Process -and $state.Process.HasExited -and (Test-AnyDepthPlayerWindow)) { $form.Close(); return }
             # VFX에 주어진 60초와 시작 실패 후 영상 창을 준비할 시간을 함께 허용합니다.
             if (([DateTime]::UtcNow - $state.LaunchStarted).TotalSeconds -ge 75) { throw '뎁스플레이어 창이 열리지 않았습니다.' }
         }
